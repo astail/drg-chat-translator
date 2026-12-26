@@ -80,6 +80,45 @@ write_alive(string.format("0.7.1 3000 %d\n", os.time() - 60))
 for _ = 1, 5 do IPC.check_alive() end
 check(not IPC.connected, "時刻が古い bridge.alive は生きているとみなさない")
 
+-- 書き出している間にゲームスレッドが積んだ行を失わないこと
+do
+    local real_open, added = io.open, false
+    io.open = function(path, mode)
+        if mode == "ab" and not added then
+            added = true
+            IPC.send("NAME", "second")
+        end
+        return real_open(path, mode)
+    end
+    IPC.send("NAME", "first")
+    IPC.flush()
+    IPC.flush()
+    io.open = real_open
+    local f = assert(io.open(dir .. "/to_bridge.txt", "rb"))
+    local content = f:read("a")
+    f:close()
+    check(content:find("first", 1, true) and content:find("second", 1, true),
+          "書き出し中に積まれた行も次に書き出される", content)
+end
+
+-- 書き出せなかったときは、溜まっていた行を順番どおりに残すこと
+do
+    local real_open = io.open
+    IPC.send("NAME", "kept1")
+    io.open = function(path, mode)
+        if mode == "ab" then IPC.send("NAME", "kept2"); return nil end
+        return real_open(path, mode)
+    end
+    IPC.flush()
+    io.open = real_open
+    IPC.flush()
+    local f = assert(io.open(dir .. "/to_bridge.txt", "rb"))
+    local content = f:read("a")
+    f:close()
+    local first, second = content:find("kept1", 1, true), content:find("kept2", 1, true)
+    check(first and second and first < second, "書き出せなかった行は順番どおりに残る", content)
+end
+
 os.remove(dir .. "/bridge.alive")
 os.remove(dir .. "/to_bridge.txt")
 os.remove(dir .. "/to_game.txt")

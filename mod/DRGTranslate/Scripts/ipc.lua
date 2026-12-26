@@ -95,7 +95,8 @@ function M.send(...)
     if not path_to_bridge then return false end
     local parts = { ... }
     for i = 1, #parts do parts[i] = U.esc(parts[i]) end
-    outbox[#outbox + 1] = table.concat(parts, "\t") .. "\n"
+    local line = table.concat(parts, "\t") .. "\n"
+    outbox[#outbox + 1] = line
     if #outbox > MAX_OUTBOX then
         table.remove(outbox, 1)
         U.log_once("outbox_full", "Too many lines waiting to be written to the bridge; "
@@ -107,17 +108,21 @@ end
 --- 溜まった送信キューを書き出す。ポーリングループからのみ呼ぶこと。
 function M.flush()
     if #outbox == 0 or not path_to_bridge then return end
-    local payload = table.concat(outbox)
+    -- 先に取り出してから書く。書いている間にゲームスレッドが積んだ行を、
+    -- 最後に outbox を空にするときに捨ててしまわないため
+    local batch = outbox
+    outbox = {}
     local f = io.open(path_to_bridge, "ab")
     if not f then
+        for _, line in ipairs(outbox) do batch[#batch + 1] = line end
+        outbox = batch
         U.log_once("flush_failed", "Could not open %s for writing; retrying every tick",
             tostring(path_to_bridge))
         return
     end
-    f:write(payload)
+    f:write(table.concat(batch))
     f:close()
-    U.dbg("-> %d line(s)", #outbox)
-    outbox = {}
+    U.dbg("-> %d line(s)", #batch)
 end
 
 --- 翻訳リクエスト

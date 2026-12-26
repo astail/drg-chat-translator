@@ -378,6 +378,34 @@ else
     check(#mock.sent > sent_before, "ON に戻すと中継が再開する", #mock.sent - sent_before)
 end
 
+print("-- ポーリングと hook の同時実行 --")
+
+-- 実機ではポーリング（LoopAsync）と hook が別のスレッドで動く。自分が打った合図の一覧を
+-- ポーリング側から直接書き換えないこと（穴が空くと、自分の発言が訳されなくなる）
+do
+    local in_loop, queued, touched = false, {}, 0
+    local real_remove, real_execute = table.remove, ExecuteInGameThread
+    ExecuteInGameThread = function(fn)
+        if in_loop then queued[#queued + 1] = fn else fn() end
+    end
+    table.remove = function(t, i)
+        if in_loop and type(t[1]) == "number" then touched = touched + 1 end
+        return real_remove(t, i)
+    end
+    -- 戻りの来ない合図を1つ立て、期限（5秒）が切れるまで回す
+    mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"].pre(mock.Param(mock.pc))
+    for _ = 1, 70 do
+        in_loop = true
+        for _, l in ipairs(mock.loops) do l.fn() end
+        in_loop = false
+        local due = queued
+        queued = {}
+        for _, fn in ipairs(due) do fn() end
+    end
+    table.remove, ExecuteInGameThread = real_remove, real_execute
+    check(touched == 0, "合図の一覧の片付けはゲームスレッドで行う", touched)
+end
+
 print("-- 返事の来ない要求 --")
 
 -- bridge が落ちた・再起動でファイルが空になった、などで返事が来ない要求は、
