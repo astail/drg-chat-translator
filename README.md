@@ -503,7 +503,7 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
 : `DRGTranslate.exe` が動いていません。ゲームより先に起動してください。
 
 **翻訳が表示されない**
-: `FSD\Binaries\Win64\UE4SS.log` に `hook registered: ...` が2行出ているか確認してください。
+: `FSD\Binaries\Win64\UE4SS.log` に `hook registered: ...` が3行出ているか確認してください。
   出ていない場合、ゲームのアップデートで関数名が変わった可能性があります。
   もっと詳しく見たいときは `config.lua` の `debug = true` にしてください。
   表示だけができない場合は `settings.ini` の `DRGT_OVERLAY_ENABLED=true` にすると

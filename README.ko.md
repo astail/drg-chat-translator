@@ -509,7 +509,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 : `DRGTranslate.exe` 가 동작하고 있지 않습니다. 게임보다 먼저 실행하세요.
 
 **번역이 표시되지 않는다**
-: `FSD\Binaries\Win64\UE4SS.log` 에 `hook registered: ...` 이 두 줄 나오는지 확인하세요.
+: `FSD\Binaries\Win64\UE4SS.log` 에 `hook registered: ...` 이 세 줄 나오는지 확인하세요.
   나오지 않는다면 게임 업데이트로 함수 이름이 바뀌었을 가능성이 있습니다.
   더 자세히 보려면 `config.lua` 의 `debug = true` 로 하세요.
   표시만 안 되는 경우에는 `settings.ini` 의 `DRGT_OVERLAY_ENABLED=true` 로 하면 작은 창에

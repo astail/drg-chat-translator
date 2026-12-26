@@ -530,7 +530,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 : `DRGTranslate.exe` не запущен. Запускайте его до игры.
 
 **Переводы не появляются**
-: Проверьте, есть ли в `FSD\Binaries\Win64\UE4SS.log` две строки `hook registered: ...`. Если их
+: Проверьте, есть ли в `FSD\Binaries\Win64\UE4SS.log` три строки `hook registered: ...`. Если их
   нет, возможно, обновление игры переименовало функции. Чтобы посмотреть подробнее,
   поставьте `debug = true` в `config.lua`.
   Если не работает только показ, поставьте `DRGT_OVERLAY_ENABLED=true` в `settings.ini` —
