@@ -108,3 +108,20 @@ def test_claude_text_blocks_are_joined() -> None:
                            content=[SimpleNamespace(type="text", text="こん"),
                                     SimpleNamespace(type="text", text="にちは")])
     assert _claude_with(resp).translate("hello", None, "ja")[0] == "こんにちは"
+
+
+def test_haiku_5_5_answers_in_json_even_for_one_language() -> None:
+    """Haiku 5.5 には1言語でも JSON で頼み、補足の文がチャットに出ないようにすること。"""
+    asked: list[dict] = []
+    resp = SimpleNamespace(stop_reason="end_turn", stop_details=None,
+                           content=[SimpleNamespace(type="text", text='{"ja": "こんにちは"}')])
+
+    def create(**kwargs):
+        asked.append(kwargs)
+        return resp
+
+    p = ClaudeProvider({"model": "claude-haiku-5-5", "api_key": "sk-test"})
+    p._client = SimpleNamespace(messages=SimpleNamespace(create=create),
+                                beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    assert p.translate("hello", None, "ja") == ("こんにちは", "en")
+    assert asked[0]["output_config"]["format"]["type"] == "json_schema"
