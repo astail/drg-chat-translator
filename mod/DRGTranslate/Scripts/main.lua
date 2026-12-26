@@ -42,6 +42,7 @@ local State = {
     seen_senders   = {},
     last_alive_at  = 0,
     local_sends    = {},
+    chat_box_cue   = false,
     display_ok     = nil,
     display_reason = "",
     relay_queue    = {},
@@ -539,6 +540,15 @@ local function on_incoming(Context, MsgParam)
     if not ok then U.dbg("on_incoming error: %s", tostring(err)) end
 end
 
+--- チャット欄が、送信する直前に自分の PC で呼ぶ関数（Enter を押し、空でないときだけ）。
+--- クライアントのとき Server_NewMessage はホストの PC でしか実行されず、on_outgoing が
+--- 発火しないので、こちらを「自分が今送った」合図にする
+local function on_chat_box_send()
+    if not State.enabled then return end
+    State.local_sends[#State.local_sends + 1] = State.now
+    State.chat_box_cue = true
+end
+
 --- ⚠ このフックでは FString 引数(Sender/Text)に絶対に触らないこと。
 local function on_outgoing(Context)
     if State.sending then return end
@@ -548,6 +558,11 @@ local function on_outgoing(Context)
         local pc = Context:get()
         if not is_local_controller(pc) then return end
         State.pc = pc
+        -- ホストでは1回の送信で両方のフックが発火するので、合図は1つだけにする
+        if State.chat_box_cue then
+            State.chat_box_cue = false
+            return
+        end
         State.local_sends[#State.local_sends + 1] = State.now
     end)
 
@@ -659,6 +674,7 @@ local function init()
 
     safe_hook("/Script/FSD.FSDGameState:ClientNewMessage", on_incoming)
     safe_hook("/Script/FSD.FSDPlayerController:Server_NewMessage", on_outgoing)
+    safe_hook("/Script/FSD.FSDPlayerState:GetChatSenderType", on_chat_box_send)
 
     if type(RegisterKeyBind) == "function" and Key and Cfg.hotkey and Key[Cfg.hotkey.toggle] then
         RegisterKeyBind(Key[Cfg.hotkey.toggle], function()

@@ -477,7 +477,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 : `DRGTranslate.exe` 没有在运行。请先于游戏启动它。
 
 **译文不显示**
-: 请确认 `FSD\Binaries\Win64\UE4SS.log` 中有两行 `hook registered: ...`。
+: 请确认 `FSD\Binaries\Win64\UE4SS.log` 中有三行 `hook registered: ...`。
   如果没有，可能是游戏更新导致函数名变了。
   想看得更详细，把 `config.lua` 的 `debug = true`。
   如果只是显示不出来，把 `settings.ini` 的 `DRGT_OVERLAY_ENABLED=true`，就可以显示在小窗

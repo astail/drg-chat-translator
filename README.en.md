@@ -536,7 +536,7 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
 : `DRGTranslate.exe` is not running. Start it before the game.
 
 **Translations do not show up**
-: Check that `FSD\Binaries\Win64\UE4SS.log` has two `hook registered: ...` lines. If they are
+: Check that `FSD\Binaries\Win64\UE4SS.log` has three `hook registered: ...` lines. If they are
   missing, a game update may have renamed the functions. For more detail, set
   `debug = true` in `config.lua`.
   If only the display is broken, set `DRGT_OVERLAY_ENABLED=true` in `settings.ini` to get
