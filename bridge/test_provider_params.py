@@ -40,7 +40,9 @@ def test_legacy_model_gets_no_effort_or_thinking() -> None:
     assert "effort" not in params.get("output_config", {})
 
 
-@pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-5", "claude-opus-4-8"])
+@pytest.mark.parametrize("model", [
+    "claude-sonnet-5", "claude-opus-5", "claude-opus-4-8", "claude-haiku-5-5",
+])
 def test_modern_model_disables_thinking_with_low_effort(model) -> None:
     params = _params(model)
     assert params["thinking"] == {"type": "disabled"}
@@ -126,10 +128,17 @@ def test_valid_effort_is_sent_as_written(model, effort) -> None:
 @pytest.mark.parametrize("effort, thinking", [
     ("low", True), ("medium", True), ("high", True), ("xhigh", False), ("max", False),
 ])
-def test_opus_5_disables_thinking_only_up_to_high(effort, thinking) -> None:
-    """Opus 5 は effort が xhigh / max のとき thinking: disabled を 400 にするので、そのときは送らないこと。"""
-    params = _with("claude-opus-5", effort=effort)
+@pytest.mark.parametrize("model", ["claude-opus-5", "claude-haiku-5-5"])
+def test_thinking_is_disabled_only_up_to_high(model, effort, thinking) -> None:
+    """effort が xhigh / max のとき thinking: disabled を 400 にするモデルには、送らないこと。"""
+    params = _with(model, effort=effort)
     assert ("thinking" in params) is thinking
+
+
+def test_chat_line_is_marked_as_the_text_to_translate() -> None:
+    """発言をそのまま渡すと返事をされることがあるので、訳す対象として囲んで渡すこと。"""
+    content = _params("claude-haiku-4-5")["messages"][0]["content"]
+    assert content == "<chat_line>user</chat_line>"
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-4-8"])

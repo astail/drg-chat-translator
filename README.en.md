@@ -386,6 +386,7 @@ not good enough.
 | model | input/output (per million tokens) | when to use it |
 |---|---|---|
 | `claude-haiku-4-5` (default) | $1 / $5 | Plenty for short chat |
+| `claude-haiku-5-5` | $0.10 / $0.50 | The newer Haiku, when you want to pay even less |
 | `claude-sonnet-5` | $2 / $10 | For more natural phrasing |
 | `claude-opus-5` | $5 / $25 | When long or complicated messages show up too |
 
