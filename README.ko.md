@@ -164,6 +164,19 @@ DRGTranslate 도 v0.8.4 를 사용하세요(새 DRGTranslate 는 실행할 때�
 `settings.ini`(설정과 API 키)와 `cache.json` 은 **exe 와 같은 폴더**에 만들어집니다.
 쓰기가 가능한 곳에 두세요(`Program Files` 안 등은 피하세요).
 
+### 그만 쓸 때
+
+1. 게임과 `DRGTranslate.exe` 를 종료합니다.
+2. 게임 폴더의 `FSD\Binaries\Win64` 에 있는 `dwmapi.dll` 을 삭제합니다. UE4SS 가 로드되지 않아 순정 게임으로
+   돌아갑니다. 다른 모드도 UE4SS 로 쓰고 있다면 이 파일은 그대로 두고, `Mods` 폴더
+   (`Win64\ue4ss\Mods` 또는 `Win64\Mods`) 안의 `DRGTranslate` 와 `DRGTranslate.bak` 만 삭제하세요.
+3. `DRGTranslate.exe` 가 있는 폴더와 `%APPDATA%\DRGTranslate` 를 삭제합니다
+   (`settings.ini` 에는 API 키가 들어 있습니다).
+
+남은 UE4SS 파일은 그대로 두어도 아무 일도 하지 않으며, 삭제해도 됩니다. `Win64` 의 `ue4ss` 폴더, 또는 v3.0.1
+에서 업데이트한 경우 `Win64` 바로 아래의 `UE4SS.dll` · `UE4SS.dll.bak` · `UE4SS-settings.ini` · `UE4SS.log` ·
+`Mods` 입니다.
+
 ---
 
 ## 사용법

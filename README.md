@@ -165,6 +165,18 @@ DRGTranslate が入れた v3.0.1 がこれに当たります。`DRGTranslate.exe
 `settings.ini`（設定とAPIキー）と `cache.json` は **exe と同じフォルダ**に作られます。
 書き込める場所に置いてください（`Program Files` の中などは避けてください）。
 
+### やめるとき
+
+1. ゲームと `DRGTranslate.exe` を終了します。
+2. ゲームフォルダの `FSD\Binaries\Win64` にある `dwmapi.dll` を消します。UE4SS が読み込まれなくなり、素の
+   ゲームに戻ります。ほかの MOD も UE4SS で動かしているときは、これは残し、`Mods` フォルダ
+   （`Win64\ue4ss\Mods` か `Win64\Mods`）の中の `DRGTranslate` と `DRGTranslate.bak` だけを消してください。
+3. `DRGTranslate.exe` のあるフォルダと、`%APPDATA%\DRGTranslate` を消します
+   （`settings.ini` には API キーが入っています）。
+
+残った UE4SS のファイルは、そのままでも何もしません。消してもかまいません。`Win64` の `ue4ss` フォルダか、
+v3.0.1 から更新した場合は `Win64` 直下の `UE4SS.dll`・`UE4SS.dll.bak`・`UE4SS-settings.ini`・`UE4SS.log`・`Mods` です。
+
 ---
 
 ## 使い方

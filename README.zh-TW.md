@@ -154,6 +154,17 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 `settings.ini`（設定和 API 金鑰）與 `cache.json` 會建立在 **exe 所在的同一資料夾**。
 請放在可寫入的位置（避免放在 `Program Files` 之類的目錄裡）。
 
+### 不再使用時
+
+1. 關閉遊戲和 `DRGTranslate.exe`。
+2. 刪除遊戲資料夾 `FSD\Binaries\Win64` 裡的 `dwmapi.dll`。UE4SS 不再載入，回到原版遊戲。如果還有其他 MOD
+   也靠 UE4SS 執行，請保留它，只刪除 `Mods` 資料夾（`Win64\ue4ss\Mods` 或 `Win64\Mods`）裡的
+   `DRGTranslate` 和 `DRGTranslate.bak`。
+3. 刪除 `DRGTranslate.exe` 所在的資料夾和 `%APPDATA%\DRGTranslate`（`settings.ini` 裡有 API 金鑰）。
+
+剩下的 UE4SS 檔案留著也不會做任何事，也可以刪除：`Win64` 裡的 `ue4ss` 資料夾；如果是從 v3.0.1 更新的，則是
+`Win64` 底下的 `UE4SS.dll`、`UE4SS.dll.bak`、`UE4SS-settings.ini`、`UE4SS.log` 和 `Mods`。
+
 ---
 
 ## 使用方式

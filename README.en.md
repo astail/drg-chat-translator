@@ -174,6 +174,19 @@ UE4SS every time they start).
 `settings.ini` (settings and API key) and `cache.json` are created **next to the exe**,
 so put the exe somewhere writable (not inside `Program Files`, for example).
 
+### Removing it
+
+1. Close the game and `DRGTranslate.exe`.
+2. Delete `dwmapi.dll` from `FSD\Binaries\Win64` in the game folder. UE4SS no longer loads, and you are back
+   to the plain game. If you also use UE4SS for other mods, keep that file and delete only `DRGTranslate` and
+   `DRGTranslate.bak` inside the `Mods` folder (`Win64\ue4ss\Mods` or `Win64\Mods`).
+3. Delete the folder that contains `DRGTranslate.exe`, and `%APPDATA%\DRGTranslate` (`settings.ini` contains
+   your API key).
+
+The UE4SS files that are left do nothing on their own, and you can delete them as well: the `ue4ss` folder in
+`Win64` or, if you updated from v3.0.1, `UE4SS.dll`, `UE4SS.dll.bak`, `UE4SS-settings.ini`, `UE4SS.log` and
+`Mods` directly in `Win64`.
+
 ---
 
 ## How to use it
