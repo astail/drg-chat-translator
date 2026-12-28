@@ -9,7 +9,8 @@ name: ue4ss-update-check
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 22 * * 0" # 毎週月曜 07:00 JST（Dependabot と同じ）
+    # 毎週月曜 07:17 JST。毎時0分は混みやすく、遅れたり取り消されたりするのでずらす
+    - cron: "17 22 * * 0"
 
 permissions:
   contents: read
