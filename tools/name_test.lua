@@ -7,8 +7,9 @@
 local here = (arg[0]:match("^(.*)[/\\]") or ".")
 package.path = here .. "/?.lua;" .. here .. "/../mod/DRGTranslate/Scripts/?.lua;" .. package.path
 
-local CHAT_BOX = "/Script/FSD.FSDPlayerState:GetChatSenderType"
+local GET_SENDER_TYPE = "/Script/FSD.FSDPlayerState:GetChatSenderType"
 local SERVER = "/Script/FSD.FSDPlayerController:Server_NewMessage"
+local TEAM = { "Karl", "Molly" }
 local mock = require("mock_ue4ss")
 mock.install()
 require("util").log = function() end
@@ -23,7 +24,7 @@ end
 --- MOD を読み込み直して、最初の状態から始める。readable が偽なら、名前を読めないゲームを模す
 local function start(is_host, readable)
     mock.hooks, mock.loops, mock.sent, mock.displayed = {}, {}, {}, {}
-    mock.make_world({ player_name = "Kiyo", is_host = is_host, players = 4 })
+    mock.make_world({ player_name = "Kiyo", is_host = is_host, players = 1 + #TEAM })
     local g = { requests = {}, names = {} }
     local noop = function() end
     package.loaded["ipc"] = setmetatable({
@@ -33,59 +34,95 @@ local function start(is_host, readable)
     }, { __index = function() return noop end })
     dofile(here .. "/../mod/DRGTranslate/Scripts/main.lua")
 
-    --- ゲームがチャット欄のフックを呼ぶ（宇宙リグに入ったときは、何も打っていなくても呼ぶ）
-    function g.chat_box(name)
-        local state = {}
-        if readable then state.PlayerNamePrivate = mock.FString(name or "Kiyo") end
-        mock.hooks[CHAT_BOX].pre(mock.Param(state))
+    --- ゲームが、その PlayerState に対して GetChatSenderType を呼ぶ
+    local function call(owner, name)
+        mock.hooks[GET_SENDER_TYPE].pre(mock.Param(mock.make_player_state(owner, readable and name or nil)))
     end
-    function g.enter_lobby(name) for _ = 1, 3 do g.chat_box(name) end end
+    --- 他の隊員の名札。持ち主の PlayerController は、クライアントには無い
+    function g.tag(name)
+        call({ IsValid = function() return is_host end, IsLocalController = function() return false end }, name)
+    end
+    function g.own_tag(name) call(mock.pc, name or "Kiyo") end
+    --- 宇宙リグに入る。自分の階級の表示で1回、他の隊員の表示で2回ずつ呼ばれる
+    function g.enter_lobby(name)
+        g.own_tag(name)
+        for _, member in ipairs(TEAM) do g.tag(member); g.tag(member) end
+    end
+    function g.press_tab()
+        g.own_tag()
+        for _, member in ipairs(TEAM) do g.tag(member) end
+    end
     function g.type(text)
-        g.chat_box()
+        call(mock.pc, "Kiyo")
         if is_host then mock.hooks[SERVER].pre(mock.Param(mock.pc)) end
+        if text then mock.receive("Kiyo", text) end
     end
     function g.wait(sec) for _ = 1, sec * 10 do mock.tick() end end
-    function g.got() return table.concat(g.requests, " | ") end
+    function g.got()
+        local all = table.concat(g.requests, " | ")
+        g.requests = {}
+        return all
+    end
+    function g.learned() return table.concat(g.names, ",") end
     return g
 end
 
 for _, role in ipairs({ "client", "host" }) do
     print(("-- %s --"):format(role))
     local is_host = role == "host"
+    local got
 
     local g = start(is_host, true)
     g.enter_lobby()
-    mock.receive("Karl", "hello everyone")
-    g.wait(3)
-    mock.receive("Karl", "swarm incoming")
-    check(g.got() == "in:Karl:hello everyone | in:Karl:swarm incoming",
-          "入室の直後に話した隊員の発言は、どれも受信として訳す", g.got())
-    check(#g.names == 0, "その隊員を自分と覚えない", g.names[1])
-    g.requests = {}
-    g.type()
-    mock.receive("Kiyo", "了解です")
-    check(g.got() == "out:Kiyo:了解です", "そのあと自分が打った発言は、待たずに訳して送る", g.got())
-    check(table.concat(g.names, ",") == "Kiyo", "自分の名前を1回だけ bridge に知らせる",
-          table.concat(g.names, ","))
+    mock.receive("Molly", "hello everyone")
+    g.wait(60)
+    mock.receive("Molly", "swarm incoming")
+    got = g.got()
+    check(got == "in:Molly:hello everyone | in:Molly:swarm incoming",
+          "名札が出た直後に話した隊員の発言は、そのあとも受信として訳す", got)
+    check(g.learned() == "Kiyo", "その隊員ではなく、自分の名前を覚える", g.learned())
+    g.type("了解です")
+    got = g.got()
+    check(got == "out:Kiyo:了解です", "そのあと自分が打った発言は、待たずに訳して送る", got)
+    g.press_tab()
+    mock.receive("Molly", "need ammo")
+    got = g.got()
+    check(got == "in:Molly:need ammo" and g.learned() == "Kiyo", "Tab の一覧を開いた直後も同じ",
+          got .. " / " .. g.learned())
 
     g = start(is_host, true)
+    g.tag("Karl")
+    mock.receive("Karl", "hi")
+    g.wait(3)
+    got = g.got()
+    check(got == "in:Karl:hi" and g.learned() == "",
+          "自分の名前が分かる前に隊員が入ってきて話しても、その隊員を自分と覚えない", got .. " / " .. g.learned())
     g.type()
     mock.receive("Karl", "watch out")
     mock.receive("Kiyo", "了解です")
-    check(g.got() == "in:Karl:watch out | out:Kiyo:了解です",
-          "自分の発言が戻るより先に他の隊員が話しても、最初の発言から訳して送る", g.got())
+    got = g.got()
+    check(got == "in:Karl:watch out | out:Kiyo:了解です",
+          "自分の発言が戻るより先に他の隊員が話しても、最初の発言から訳して送る", got)
+
+    g = start(is_host, true)
+    g.own_tag("")
+    mock.receive("Karl", "hi")
+    g.wait(3)
+    got = g.got()
+    check(got == "in:Karl:hi" and g.learned() == "", "自分の名前がまだ空のときの名札は、送信の合図にしない",
+          got .. " / " .. g.learned())
 
     g = start(is_host, true)
     g.enter_lobby("Player")
-    g.type()
-    mock.receive("Kiyo", "了解です")
-    check(g.got() == "out:Kiyo:了解です", "入室の途中で別の名前が読めても、打ったときの名前を使う", g.got())
+    g.type("了解です")
+    got = g.got()
+    check(got == "out:Kiyo:了解です", "入室の途中で別の名前が読めても、打ったときの名前を使う", got)
 
     g = start(is_host, false)
-    g.type()
-    mock.receive("Kiyo", "了解です")
+    g.type("了解です")
     g.wait(3)
-    check(g.got() == "out:Kiyo:了解です", "名前を読めないときは、今までどおり発言から決める", g.got())
+    got = g.got()
+    check(got == "out:Kiyo:了解です", "名前を読めないときは、今までどおり発言から決める", got)
 end
 
 print()

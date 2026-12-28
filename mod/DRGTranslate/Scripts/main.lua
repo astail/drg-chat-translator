@@ -37,8 +37,6 @@ local State = {
     gs             = nil,
     hud            = nil,
     player_name    = nil,
-    -- チャット欄のフックで読んだ、自分の名前。発言の送信者と一致したら player_name にする
-    own_name       = "",
     sending        = false,
     own_sent       = {},
     seen_senders   = {},
@@ -523,22 +521,13 @@ local function on_incoming(Context, MsgParam)
             State.seen_senders[sender] = State.now + SEEN_SENDER_TTL_MS
         end
 
-        if get_player_name() == "" and sender ~= "" and sender == State.own_name then
-            learn_name(sender)
-        end
         if get_player_name() ~= "" then
             route_message(sender, text)
             return
         end
-        -- 自分の名前が読めているのに一致しないなら、他の隊員の発言。合図が残っていても、
-        -- 宇宙リグに入ったときの空の合図（on_chat_box_send）かもしれないので、自分とはみなさない
-        if State.own_name ~= "" then
-            request_incoming(sender, text)
-            return
-        end
 
-        -- 名前がまだ分からず、読めてもいない。自分が打った直後（合図が残っている）なら、この発言は
-        -- 自分の発言の戻りかもしれないが、戻りより先に他の隊員の発言が届くこともある。
+        -- 名前がまだ分からない（on_chat_box_send で読めなかった）。自分が打った直後（合図が残っている）
+        -- なら、この発言は自分の発言の戻りかもしれないが、戻りより先に他の隊員の発言が届くこともある。
         -- すぐには決めず、しばらく集めてから decide_name で決める
         if State.name_candidates ~= nil then
             State.name_candidates[#State.name_candidates + 1] = { sender = sender, text = text }
@@ -559,15 +548,22 @@ end
 --- クライアントのとき Server_NewMessage はホストの PC でしか実行されず、on_outgoing が
 --- 発火しないので、こちらを「自分が今送った」合図にする。
 ---
---- ゲームは、宇宙リグに入ったときにも、何も打っていないのにこれを数回呼ぶ。合図だけで名前を
---- 決めると、その直後に話した他の隊員を自分と取り違えるので、自分の名前もここで読んでおく。
---- 読むのは名前が分かるまでだけ。Context は今まさに関数を呼ばれているオブジェクトなので、
---- 辿って探した PlayerState と違って、消えている心配が無い
+--- ゲームは、名札（宇宙リグの隊員の表示・Tab の一覧）を作るときにも、そこに出す隊員それぞれの
+--- PlayerState に対してこれを呼ぶ。区別しないと、そのあとに話した隊員を自分と取り違えるので、
+--- 他の隊員の分は無視する。自分の名前もここで読む。PlayerState は今まさに関数を呼ばれているので、
+--- 辿って探したものと違って、消えている心配が無い。
+--- ⚠ 名前は GetPlayerName() では読まない。UE4SS v3.0.1 では、関数が返した文字列を読むと落ちる
 local function on_chat_box_send(Context)
     if not State.enabled then return end
-    if get_player_name() == "" then
-        local ok, name = pcall(function() return Context:get().PlayerNamePrivate:ToString() end)
-        if ok and type(name) == "string" and name ~= "" then State.own_name = name end
+    local ok, name = pcall(function()
+        local state = Context:get()
+        -- 持ち主は、他の隊員の分だと、クライアントでは無く、ホストでは自分の PC で操作していない
+        if not is_local_controller(state.Owner) then return "" end
+        return state.PlayerNamePrivate:ToString()
+    end)
+    if ok then
+        if name == "" then return end
+        if name ~= get_player_name() then learn_name(name) end
     end
     State.local_sends[#State.local_sends + 1] = State.now
     State.chat_box_cue = true

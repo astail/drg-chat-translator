@@ -355,7 +355,7 @@ print("-- チャット欄から打った発言 --")
 -- Server_NewMessage は、クライアントではホストの PC でしか実行されない（フックは発火しない）
 local function type_in_chat_box(text)
     local before_send = mock.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"]
-    if before_send then before_send.pre(mock.Param({})) end
+    if before_send then before_send.pre(mock.Param(mock.pc.PlayerState)) end
     if role == "host" then
         mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"].pre(mock.Param(mock.pc))
     end
