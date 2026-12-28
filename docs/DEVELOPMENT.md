@@ -256,6 +256,7 @@ py -3 bridge\drg_bridge.py --selftest --fake
 **MOD のロジック**（UE4SS を模したスタブ。Lua 5.4 が必要）
 
 ```bash
+lua5.4 tools/name_test.lua                 # 自分の名前の決め方だけ（bridge 不要）
 python3 bridge/drg_bridge.py --fake --defaults --dir /tmp/drgtl &
 lua5.4 tools/mock_test.lua /tmp/drgtl client
 lua5.4 tools/mock_test.lua /tmp/drgtl host

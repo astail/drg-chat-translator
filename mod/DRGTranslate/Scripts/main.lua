@@ -37,6 +37,8 @@ local State = {
     gs             = nil,
     hud            = nil,
     player_name    = nil,
+    -- チャット欄のフックで読んだ、自分の名前。発言の送信者と一致したら player_name にする
+    own_name       = "",
     sending        = false,
     own_sent       = {},
     seen_senders   = {},
@@ -457,6 +459,12 @@ local function single_sender(candidates)
     return only
 end
 
+local function learn_name(name)
+    State.player_name = name
+    IPC.send("NAME", name)
+    U.dbg("your name: %s", name)
+end
+
 --- 名前が分からないときに集めた発言から、自分を決めて振り分ける。ゲームスレッドから呼ぶ。
 --- 送信者が1人だけならそれが自分。複数いたら（自分の戻りより先に他の隊員の発言が
 --- 届いた）どれが自分か分からないので、名前は覚えず、すべて他の隊員の発言として扱う。
@@ -470,9 +478,7 @@ local function decide_name(candidates)
             for _, c in ipairs(candidates) do request_incoming(c.sender, c.text) end
             return
         end
-        State.player_name = only
-        IPC.send("NAME", only)
-        U.dbg("your name: %s", only)
+        learn_name(only)
     end
     -- 候補を集め始めたときに合図を1つ使っているので、自分の最初の発言にはそれを当てる
     local me, used = get_player_name(), false
@@ -517,12 +523,21 @@ local function on_incoming(Context, MsgParam)
             State.seen_senders[sender] = State.now + SEEN_SENDER_TTL_MS
         end
 
+        if get_player_name() == "" and sender ~= "" and sender == State.own_name then
+            learn_name(sender)
+        end
         if get_player_name() ~= "" then
             route_message(sender, text)
             return
         end
+        -- 自分の名前が読めているのに一致しないなら、他の隊員の発言。合図が残っていても、
+        -- 宇宙リグに入ったときの空の合図（on_chat_box_send）かもしれないので、自分とはみなさない
+        if State.own_name ~= "" then
+            request_incoming(sender, text)
+            return
+        end
 
-        -- 名前がまだ分からない。自分が打った直後（合図が残っている）なら、この発言は
+        -- 名前がまだ分からず、読めてもいない。自分が打った直後（合図が残っている）なら、この発言は
         -- 自分の発言の戻りかもしれないが、戻りより先に他の隊員の発言が届くこともある。
         -- すぐには決めず、しばらく集めてから decide_name で決める
         if State.name_candidates ~= nil then
@@ -542,9 +557,18 @@ end
 
 --- チャット欄が、送信する直前に自分の PC で呼ぶ関数（Enter を押し、空でないときだけ）。
 --- クライアントのとき Server_NewMessage はホストの PC でしか実行されず、on_outgoing が
---- 発火しないので、こちらを「自分が今送った」合図にする
-local function on_chat_box_send()
+--- 発火しないので、こちらを「自分が今送った」合図にする。
+---
+--- ゲームは、宇宙リグに入ったときにも、何も打っていないのにこれを数回呼ぶ。合図だけで名前を
+--- 決めると、その直後に話した他の隊員を自分と取り違えるので、自分の名前もここで読んでおく。
+--- 読むのは名前が分かるまでだけ。Context は今まさに関数を呼ばれているオブジェクトなので、
+--- 辿って探した PlayerState と違って、消えている心配が無い
+local function on_chat_box_send(Context)
     if not State.enabled then return end
+    if get_player_name() == "" then
+        local ok, name = pcall(function() return Context:get().PlayerNamePrivate:ToString() end)
+        if ok and type(name) == "string" and name ~= "" then State.own_name = name end
+    end
     State.local_sends[#State.local_sends + 1] = State.now
     State.chat_box_cue = true
 end

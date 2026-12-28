@@ -42,6 +42,9 @@ jobs:
       - name: lint
         run: ruff check bridge
 
+      - name: MOD が自分の名前を覚える動き（bridge 不要）
+        run: lua5.4 tools/name_test.lua
+
       - name: install.ps1 の構文
         # 実行はできない（Windows のゲームフォルダが要る）ので、構文だけ確かめる
         shell: pwsh
