@@ -1,6 +1,6 @@
 """入っている UE4SS が古ければ、聞かずに新しい版へ入れ替えることのテスト。
 
-v0.8.4 までは v3.0.1 を入れていた。入れ替えるのは DLL 2つだけで、置き場所は前のまま。
+v0.8.4 までは v3.0.1 を入れていた。入れ替えるのは UE4SS.dll だけで、置き場所は前のまま。
 利用者のほかの MOD・mods.txt・設定には触らない。できなければ、前の版に戻して続ける。
 
 リポジトリルートから `python3 -m pytest bridge/test_ue4ss_update.py` で実行する。
@@ -32,13 +32,16 @@ OLD_FILES = {
     "Mods/Keybinds/Scripts/main.lua": b"",
     "Mods/shared/UEHelpers/UEHelpers.lua": b"",
 }
-UPDATED = {
-    **OLD_FILES,
-    "UE4SS.dll": V4,
-    "dwmapi.dll": b"v4 dwmapi",
-    "UE4SS.dll.bak": V3,
-    "dwmapi.dll.bak": b"v3 dwmapi",
-}
+UPDATED = {**OLD_FILES, "UE4SS.dll": V4, "UE4SS.dll.bak": V3}
+
+
+class Killed(BaseException):
+    """窓を閉じられた・電源が切れた。以後のファイル操作は何もできない。"""
+
+
+# v4 より前の開発版。配置は v4 と同じで、dwmapi.dll だけが ue4ss の外にある
+DEV_FILES = {f"ue4ss/{name}": content for name, content in OLD_FILES.items() if name != "dwmapi.dll"}
+DEV_FILES |= {"dwmapi.dll": b"dev dwmapi", "ue4ss/UE4SS.dll": fake_dll("dev", 3, 0, 1)}
 
 
 def put(root, files: dict[str, bytes]) -> None:
@@ -86,8 +89,8 @@ def update(request, empty_game, monkeypatch, capsys, caplog):
     return run
 
 
-def test_replaces_only_the_two_dlls(old, serve_ue4ss, update) -> None:
-    """DLL 以外は変えず、ue4ss フォルダも作らないこと（作るとそちらが使われ、ほかの MOD が読まれない）。"""
+def test_replaces_only_the_dll(old, serve_ue4ss, update) -> None:
+    """ほかは変えず、ue4ss フォルダも作らないこと（作るとそちらが使われ、ほかの MOD が読まれない）。"""
     urls = serve_ue4ss()
     assert setup_wizard.UE4SS_VERSION in update()
     assert tree(old) == UPDATED
@@ -133,15 +136,21 @@ def test_newer_version_is_left_alone(old, serve_ue4ss, update) -> None:
 
 
 def test_development_build_in_the_new_layout(win64, serve_ue4ss, update) -> None:
-    """v4 より前の開発版は、配置が v4 と同じ。dwmapi.dll は ue4ss の外にある。"""
-    files = {f"ue4ss/{name}": content for name, content in OLD_FILES.items() if name != "dwmapi.dll"}
-    files |= {"dwmapi.dll": b"dev dwmapi", "ue4ss/UE4SS.dll": fake_dll("dev", 3, 0, 1)}
-    put(win64, files)
+    """v4 より前の開発版は、配置が v4 と同じ。"""
+    put(win64, DEV_FILES)
     serve_ue4ss()
     update()
     assert tree(win64) == {
-        **files, "dwmapi.dll": b"v4 dwmapi", "dwmapi.dll.bak": b"dev dwmapi",
-        "ue4ss/UE4SS.dll": V4, "ue4ss/UE4SS.dll.bak": files["ue4ss/UE4SS.dll"]}
+        **DEV_FILES, "ue4ss/UE4SS.dll": V4, "ue4ss/UE4SS.dll.bak": DEV_FILES["ue4ss/UE4SS.dll"]}
+
+
+def test_ue4ss_that_was_turned_off_stays_off(old, serve_ue4ss, update) -> None:
+    """README の案内どおり dwmapi.dll の名前を変えて UE4SS を止めている人の、UE4SS を有効に戻さないこと。"""
+    (old / "dwmapi.dll").rename(old / "dwmapi.dll.off")
+    serve_ue4ss()
+    update()
+    assert not (old / "dwmapi.dll").exists()
+    assert (old / "UE4SS.dll").read_bytes() == V4
 
 
 @pytest.mark.parametrize("other_mod", [False, True])
@@ -155,8 +164,8 @@ def test_names_the_other_mods(old, serve_ue4ss, update, other_mod) -> None:
 
 
 @pytest.mark.parametrize("files, trusted", [
-    ({"dwmapi.dll": b"v4 dwmapi", "ue4ss/UE4SS.dll": b"tampered"}, False),
-    ({"dwmapi.dll": b"v4 dwmapi", "UE4SS.dll": b"not where we expect it"}, True),
+    ({"ue4ss/UE4SS.dll": b"tampered"}, False),
+    ({"UE4SS.dll": b"not where we expect it"}, True),
 ])
 def test_bad_download_keeps_the_old_version(old, serve_ue4ss, update, files, trusted) -> None:
     """SHA-256 が合わない・中身が想定と違う zip では何も変えず、知らせて続けること。"""
@@ -179,9 +188,9 @@ def test_no_network_keeps_the_old_version_and_retries_next_time(old, serve_ue4ss
     assert tree(old) == UPDATED
 
 
-@pytest.mark.parametrize("fails_at", [1, 2, 3, 4])
+@pytest.mark.parametrize("fails_at", [1, 2])
 def test_failure_halfway_rolls_back(old, serve_ue4ss, update, monkeypatch, fails_at) -> None:
-    """入れ替えの途中で失敗しても、新旧が混ざらず、元どおりに戻ること。"""
+    """入れ替えの途中で失敗したら、元どおりに戻ること。"""
     real, calls = os.replace, []
 
     def flaky(src, dst):
@@ -197,35 +206,39 @@ def test_failure_halfway_rolls_back(old, serve_ue4ss, update, monkeypatch, fails
     assert tree(old) == OLD_FILES
 
 
-def test_killed_halfway_is_finished_next_time(old, serve_ue4ss, update, monkeypatch) -> None:
-    """入れ替えの途中で窓を閉じられても、次の起動で残りを入れ替えること。"""
-    class Killed(BaseException):
-        pass
+@pytest.mark.parametrize("files, folder", [(OLD_FILES, ""), (DEV_FILES, "ue4ss/")])
+@pytest.mark.parametrize("renames", [0, 1, 2])
+@pytest.mark.parametrize("how", ["killed", "locked"])
+def test_stopped_halfway_is_finished_next_time(win64, serve_ue4ss, update, monkeypatch,
+                                               files, folder, renames, how) -> None:
+    """どこで止まっても、次の起動で v4.0.0 がそろうこと。
 
-    real, calls = os.replace, []
+    UE4SS.dll が無いままになると、MOD が読まれない。v4 の dwmapi.dll なら、ゲームも起動しなくなる。
+    """
+    put(win64, files)
+    real, done = os.replace, []
 
-    def killed(src, dst):
-        calls.append(dst)
-        if len(calls) >= 3:  # dwmapi.dll を入れ替えたところで止まり、元にも戻せない
-            raise Killed
+    def replace(src, dst):
+        if len(done) >= renames:  # この先は、元に戻すこともできない
+            raise Killed if how == "killed" else PermissionError("in use")
+        done.append(dst)
         real(src, dst)
 
     serve_ue4ss()
-    monkeypatch.setattr(setup_wizard.os, "replace", killed)
-    with pytest.raises(Killed):
+    monkeypatch.setattr(setup_wizard.os, "replace", replace)
+    try:
         update()
-    assert (old / "dwmapi.dll").read_bytes() == b"v4 dwmapi"
-
+    except Killed:
+        pass
     monkeypatch.setattr(setup_wizard.os, "replace", real)
     update()
-    after = tree(old)
-    assert after["UE4SS.dll"] == V4 and after["dwmapi.dll"] == b"v4 dwmapi"
-    assert not [name for name in after if name.endswith(".new")]
+    dll = f"{folder}UE4SS.dll"
+    assert tree(win64) == {**files, dll: V4, f"{dll}.bak": files[dll]}
 
 
 def test_old_backups_do_not_stop_the_update(old, serve_ue4ss, update) -> None:
     """手で v3.0.1 に戻したあとでも更新できること（.bak が残っていても止まらない）。"""
-    put(old, {"UE4SS.dll.bak": b"older", "dwmapi.dll.bak": b"older"})
+    put(old, {"UE4SS.dll.bak": b"older"})
     serve_ue4ss()
     update()
     assert tree(old) == UPDATED

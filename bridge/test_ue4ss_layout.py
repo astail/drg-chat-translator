@@ -8,11 +8,14 @@ v4 は Win64\\ue4ss の下に、v3 は Win64 の直下に、UE4SS.dll・設定�
 
 from __future__ import annotations
 
+import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 import setup_wizard
+from conftest import UE4SS_V4_FILES
 from setup_wizard import MOD_NAME, find_ue4ss_item, install_mod, install_ue4ss, mods_dir, ue4ss_dir
 
 SETTINGS = "UE4SS-settings.ini"
@@ -116,6 +119,45 @@ def test_fresh_install(empty_game, win64, mod_source, serve_ue4ss, capsys) -> No
         "ConsoleEnablerMod : 0", "", "; Built-in keybinds", "Keybinds : 1", f"{MOD_NAME} : 1"]
     assert "EnableDumping = 0" in (win64 / "ue4ss" / SETTINGS).read_text(encoding="utf-8")
     assert "!!" not in capsys.readouterr().out.split(setup_wizard.UE4SS_URL)[1]  # 注意は出ない
+
+
+def test_reinstall_keeps_what_the_user_edited(empty_game, win64, serve_ue4ss) -> None:
+    """UE4SS.dll だけ無くなって入れ直すときに、ほかの MOD の登録と、変えた設定を消さないこと。"""
+    put(win64, "ue4ss/Mods/mods.txt", text="BetterHud : 1\n")
+    put(win64, f"ue4ss/{SETTINGS}", text="[General]\nEnableHotReloadSystem = 1\n")
+    serve_ue4ss()
+    assert install_ue4ss(empty_game) is True
+    assert (win64 / "ue4ss/Mods/mods.txt").read_text(encoding="utf-8") == "BetterHud : 1\n"
+    assert "EnableHotReloadSystem = 1" in (win64 / "ue4ss" / SETTINGS).read_text(encoding="utf-8")
+    assert (win64 / "ue4ss/UE4SS.dll").read_bytes() == UE4SS_V4_FILES["ue4ss/UE4SS.dll"]
+
+
+@pytest.mark.parametrize("module, name, stuck", [
+    (shutil, "copyfileobj", "UE4SS.dll"),  # 容量が足りない・ウイルス対策ソフトに止められた
+    (os, "replace", "dwmapi.dll"),  # ゲームが読み込んでいる
+])
+def test_failed_install_does_not_stop_the_game(empty_game, win64, serve_ue4ss, monkeypatch,
+                                               module, name, stuck) -> None:
+    """展開の途中で失敗しても、ゲームは起動でき、もう一度やればそろうこと。
+
+    v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。逆に UE4SS.dll だけ残すと、
+    次は導入済みとみなされて、dwmapi.dll が無いままになる。
+    """
+    real = getattr(module, name)
+
+    def flaky(src, dst):
+        if os.path.basename(getattr(dst, "name", dst)) == stuck:
+            raise OSError("cannot write")
+        real(src, dst)
+
+    serve_ue4ss()
+    with monkeypatch.context() as m:
+        m.setattr(module, name, flaky)
+        assert install_ue4ss(empty_game) is False
+    assert list(win64.rglob("*.dll")) == []
+
+    assert install_ue4ss(empty_game) is True
+    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
 
 
 def test_fresh_install_tells_about_mods_that_are_no_longer_loaded(

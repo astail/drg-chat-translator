@@ -88,8 +88,8 @@ def test_update_from_v3(tmp_path, empty_game, win64, install_ps1) -> None:
     assert install_ue4ss(empty_game) is True
     after = tree(win64)
     changed = {name for name in before if after[name] != before[name]}
-    assert changed == {"UE4SS.dll", "dwmapi.dll", settings}
-    assert after.keys() - before.keys() == {"UE4SS.dll.bak", "dwmapi.dll.bak"}
+    assert changed == {"UE4SS.dll", settings}
+    assert after.keys() - before.keys() == {"UE4SS.dll.bak"}
     assert after["UE4SS.dll.bak"] == before["UE4SS.dll"]
     assert setup_wizard.UE4SS_SAFE_SETTINGS.items() <= settings_of(win64 / settings).items()
     assert setup_wizard.ue4ss_outdated(empty_game) is False

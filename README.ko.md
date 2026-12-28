@@ -145,13 +145,13 @@ LICENSE               라이선스(MIT)
 **UE4SS(모드를 동작시키는 외부 도구)도 v4.0.0 보다 오래됐으면 자동으로 업데이트합니다.** v0.8.4 이하의
 DRGTranslate 가 설치한 v3.0.1 이 여기에 해당합니다. `DRGTranslate.exe` 를 실행하면 공식 릴리스에서
 받아 교체하고, 검은 창에 "UE4SS 를 v4.0.0 버전으로 업데이트했습니다"라고 나옵니다. 게임이 실행 중이면
-다음에 실행할 때부터 사용됩니다. 교체되는 것은 `UE4SS.dll` 과 `dwmapi.dll` 뿐이고(이전 파일은 이름에
-`.bak` 을 붙여 남겨 둡니다), 다른 모드와 설정은 그대로입니다.
+다음에 실행할 때부터 사용됩니다. 교체되는 것은 `UE4SS.dll` 뿐이고(이전 파일은 `UE4SS.dll.bak` 으로 남겨
+둡니다), 다른 모드와 설정은 그대로입니다.
 
 다만 다른 모드가 v4.0.0 을 지원하지 않으면 게임이 튕기거나 그 모드가 동작하지 않을 수 있습니다(C++ 로
 만든 모드는 UE4SS 버전에 맞게 다시 빌드해야 합니다). 그 모드의 새 버전을 설치하세요. 꼭 v3.0.1 로
-되돌려야 한다면, 게임을 종료하고 `.bak` 파일 두 개를 원래 이름으로 되돌린 뒤 DRGTranslate 도 v0.8.4 를
-사용하세요(새 DRGTranslate 는 실행할 때마다 업데이트합니다).
+되돌려야 한다면, 게임을 종료하고 `UE4SS.dll` 을 지운 뒤 `UE4SS.dll.bak` 의 이름을 `UE4SS.dll` 로 되돌리세요.
+DRGTranslate 도 v0.8.4 를 사용하세요(새 DRGTranslate 는 실행할 때마다 업데이트합니다).
 
 > **백신 프로그램 경고에 대해**
 >
@@ -524,6 +524,12 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   로드 상황은 `Win64\ue4ss\UE4SS.log` 에 나옵니다(실행할 때마다 새로 쓰입니다).
   UE4SS 의 별도 콘솔 창은 안정성을 위해 기본적으로 꺼 두었습니다. 보고 싶다면
   `Win64\ue4ss\UE4SS-settings.ini` 의 `GuiConsoleEnabled` 를 `1` 로 하세요.
+
+**`Failed to load UE4SS.dll` 이라고 나오고 게임이 시작되지 않는다**
+: `UE4SS.dll` 이 없어졌습니다. 백신 프로그램이 격리했을 때 등에 일어납니다. 격리되었다면 복원하고
+  예외로 등록하세요. 그렇지 않다면 `settings.ini` 를 지운 뒤 `DRGTranslate.exe` 를 실행해, 처음과 같은
+  질문에 다시 답하면 다시 설치됩니다.
+  우선 게임만 하고 싶다면 `FSD\Binaries\Win64\dwmapi.dll` 의 이름을 `dwmapi.dll.off` 로 바꾸세요.
 
 **UE4SS 로그에 `Lost the bridge` 라고 나온다**
 : `DRGTranslate.exe` 가 동작하고 있지 않습니다. 게임보다 먼저 실행하세요.

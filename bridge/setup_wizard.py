@@ -17,6 +17,7 @@ settings.ini の DRGT_UI_LANG に残るので、2回目以降の起動でも同�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
@@ -40,6 +41,9 @@ UE4SS_URL = (
 )
 # DLL に埋め込まれている版の情報（VS_FIXEDFILEINFO）の先頭。このすぐ後ろに版の番号が続く
 DLL_VERSION_MARK = b"\xbd\x04\xef\xfe\x00\x00\x01\x00"
+# UE4SS の zip の中で、利用者が書き換えるファイル。入れ直すときも、すでにあれば残す。
+# install.ps1 の $UE4SSUserFiles と一緒に更新する
+UE4SS_USER_FILES = ("ue4ss/UE4SS-settings.ini", "ue4ss/Mods/mods.txt")
 MOD_NAME = "DRGTranslate"
 GAME_EXE = "FSD-Win64-Shipping.exe"
 
@@ -240,6 +244,7 @@ def download_ue4ss() -> bytes:
 
 def install_ue4ss(game: str) -> bool:
     step(3, t("w.step.ue4ss"))
+    undo_ue4ss_update(game)
     folder = ue4ss_dir(game)
     if folder:
         ok(t("w.ue4ss.found", path=os.path.join(folder, "UE4SS.dll")))
@@ -254,8 +259,7 @@ def install_ue4ss(game: str) -> bool:
     try:
         data = download_ue4ss()
         print(f"    {t('w.ue4ss.extracting', kb=len(data) // 1024)}")
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            z.extractall(target)
+        extract_ue4ss(target, data)
     except Exception as exc:  # noqa: BLE001
         warn(t("w.failed", err=exc))
         print(f"    {t('w.ue4ss.manual')}")
@@ -273,17 +277,38 @@ def install_ue4ss(game: str) -> bool:
     return True
 
 
+def extract_ue4ss(target: str, data: bytes) -> None:
+    """配布 zip を展開する。途中で失敗しても、ゲームは起動できるままにする。
+
+    v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。だから最後に置く。
+    """
+    folder = os.path.join(target, "ue4ss")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        skip = {n for n in UE4SS_USER_FILES if os.path.exists(os.path.join(target, n))}
+        skip.add("dwmapi.dll")
+        try:
+            z.extractall(target, [n for n in z.namelist() if n not in skip])
+            os.replace(z.extract("dwmapi.dll", folder), os.path.join(target, "dwmapi.dll"))
+        except BaseException:
+            # UE4SS.dll を残すと、次は導入済みとみなされ、dwmapi.dll が無いままになる
+            for name in ("UE4SS.dll", "dwmapi.dll"):
+                with contextlib.suppress(OSError):
+                    os.remove(os.path.join(folder, name))
+            raise
+
+
 def update_ue4ss(game: str, info, alert) -> None:
     """入っている UE4SS が古ければ、聞かずに UE4SS_VERSION に入れ替える。
 
     セットアップと、ふだんの起動（drg_bridge.update_ue4ss）の両方から呼ぶ。info と alert は
     文言の出し先。MOD は前の版でも動くので、できなかったときは知らせるだけで、今のまま続ける。
     """
+    undo_ue4ss_update(game)
     if not ue4ss_outdated(game):
         return
     info(t("w.ue4ss.updating", new=UE4SS_VERSION))
     try:
-        replace_ue4ss_dlls(game, download_ue4ss())
+        replace_ue4ss_dll(game, download_ue4ss())
     except Exception as exc:  # noqa: BLE001
         alert(t("w.ue4ss.update_failed", new=UE4SS_VERSION, err=exc))
         return
@@ -294,37 +319,39 @@ def update_ue4ss(game: str, info, alert) -> None:
         alert(t("w.ue4ss.update_others", names=", ".join(others), new=UE4SS_VERSION))
 
 
-def replace_ue4ss_dlls(game: str, data: bytes) -> None:
-    """置き場所は前のまま、UE4SS.dll と dwmapi.dll だけを zip の中のものに入れ替える。
+def replace_ue4ss_dll(game: str, data: bytes) -> None:
+    """UE4SS.dll だけを、置き場所は前のまま、zip の中のものに入れ替える。前のものは .bak に残す。
 
     zip をそのまま展開すると Win64\\ue4ss ができて、そちらの Mods と設定ファイルが使われ、
-    Win64\\Mods に入れてある他の MOD が黙って読まれなくなる。
-    前の DLL は .bak に残す。途中で失敗したら元に戻してから例外を投げる。
+    Win64\\Mods に入れてある他の MOD が黙って読まれなくなる。dwmapi.dll は UE4SS.dll を読み込む
+    だけなので、前の版のままでよい（この更新のしかたは、公式のリリースノートで認められている）。
     """
+    dll = os.path.join(ue4ss_dir(game), "UE4SS.dll")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        # 版を見るのは UE4SS.dll なので、最後にする。途中で止まっても、次の起動でやり直せる
-        files = {
-            os.path.join(win64_dir(game), "dwmapi.dll"): z.read("dwmapi.dll"),
-            os.path.join(ue4ss_dir(game), "UE4SS.dll"): z.read("ue4ss/UE4SS.dll"),
-        }
-    parked = []
+        content = z.read("ue4ss/UE4SS.dll")
     try:
-        for path, content in files.items():
-            with open(path + ".new", "wb") as f:
-                f.write(content)
-        for path in files:
-            # 上書きではなく、名前を変えてから置く。ゲームの起動中（DLL を読み込み中）でもできる
-            if os.path.exists(path):
-                os.replace(path, path + ".bak")
-                parked.append(path)
-            os.replace(path + ".new", path)
+        with open(dll + ".new", "wb") as f:
+            f.write(content)
+        # 上書きではなく、名前を変えてから置く。ゲームの起動中（DLL を読み込み中）でもできる
+        os.replace(dll, dll + ".bak")
+        os.replace(dll + ".new", dll)
     except BaseException:
-        for path in parked:
-            os.replace(path + ".bak", path)
-        for path in files:
-            if os.path.exists(path + ".new"):
-                os.remove(path + ".new")
+        undo_ue4ss_update(game)
         raise
+
+
+def undo_ue4ss_update(game: str) -> None:
+    """UE4SS.dll の入れ替えが途中で止まっていたら（.new が残っていたら）、前のものに戻す。
+
+    失敗したときのほか、入れ替えている間に窓を閉じられた場合のために、次の起動でも呼ぶ。
+    """
+    for folder in (os.path.join(win64_dir(game), "ue4ss"), win64_dir(game)):
+        dll = os.path.join(folder, "UE4SS.dll")
+        with contextlib.suppress(OSError):
+            if os.path.exists(dll + ".new"):
+                if not os.path.exists(dll):
+                    os.replace(dll + ".bak", dll)
+                os.remove(dll + ".new")
 
 
 UE4SS_SAFE_SETTINGS = {

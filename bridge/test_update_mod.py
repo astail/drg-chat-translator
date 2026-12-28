@@ -111,6 +111,16 @@ def test_translation_starts_before_ue4ss_is_updated(isolated, monkeypatch) -> No
     assert log[0] == "翻訳を始めた"
 
 
+def test_fake_does_not_touch_the_game_folder(isolated, monkeypatch) -> None:
+    """--fake（開発用の試運転）では、本物のゲームフォルダの MOD も UE4SS も入れ替えないこと。"""
+    touched: list[str] = []
+    monkeypatch.setattr(drg_bridge, "update_mod", lambda: touched.append("MOD"))
+    monkeypatch.setattr(drg_bridge, "update_ue4ss", lambda: touched.append("UE4SS"))
+    monkeypatch.setattr(drg_bridge.Bridge, "run_loop", lambda self: None)
+    assert drg_bridge.main(["--fake", "--no-overlay", "--dir", str(isolated / "ipc")]) == 0
+    assert touched == []
+
+
 def test_failed_copy_keeps_old_mod_and_warns(game, monkeypatch, caplog) -> None:
     game_dir, mods = game
     _install(mods, "0.0.1")

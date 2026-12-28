@@ -8,6 +8,7 @@ exe のウィザード（setup_wizard.py）と同じことをするスクリプ�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import struct
@@ -25,9 +26,12 @@ if os.name != "nt":
 ROOT = Path(__file__).resolve().parent.parent
 
 
+PYTHON_DLL = (Path(sys.base_prefix) / "python3.dll").read_bytes()
+
+
 def real_dll(major: int, minor: int, patch: int) -> bytes:
     """本物の DLL の、版だけを書き換えたもの。PowerShell は本物の DLL からしか版を読めない。"""
-    data = (Path(sys.base_prefix) / "python3.dll").read_bytes()
+    data = PYTHON_DLL
     at = data.index(setup_wizard.DLL_VERSION_MARK) + len(setup_wizard.DLL_VERSION_MARK)
     return data[:at] + struct.pack("<4H", minor, major, 0, patch) + data[at + 8:]
 
@@ -80,20 +84,39 @@ def install(tmp_path, empty_game, install_ps1, make_ue4ss_zip):
     return run
 
 
-NO_PROXY = {"ue4ss/UE4SS.dll": real_dll(4, 0, 0)}  # dwmapi.dll が無い zip
+@contextlib.contextmanager
+def loaded(dll: Path):
+    """ゲームが DLL を読み込んでいる間と同じ状態（上書きも削除もできない）にする。"""
+    import _ctypes
+
+    handle = _ctypes.LoadLibrary(str(dll))
+    try:
+        yield
+    finally:
+        _ctypes.FreeLibrary(handle)
+
+
+def without(files: dict[str, bytes], *names: str) -> dict[str, bytes]:
+    return {name: content for name, content in files.items() if name not in names}
 
 
 @pytest.mark.parametrize("before, args, zip_files, trusted, downloads", [
     pytest.param({}, [], V4_ZIP, True, True, id="fresh"),
     pytest.param({}, ["-InstallUE4SS"], V4_ZIP, True, True, id="fresh-old-command"),
     pytest.param(OLD, [], V4_ZIP, True, True, id="update"),
-    pytest.param({**OLD, "UE4SS.dll.bak": b"older", "dwmapi.dll.bak": b"older"}, [], V4_ZIP, True,
-                 True, id="update-again"),
+    pytest.param({**OLD, "UE4SS.dll.bak": b"older"}, [], V4_ZIP, True, True, id="update-again"),
     pytest.param({**NEW, "ue4ss/UE4SS.dll": real_dll(3, 0, 1)}, [], V4_ZIP, True, True,
                  id="update-development-build"),
-    pytest.param(OLD, [], NO_PROXY, True, True, id="update-fails"),
+    pytest.param({**without(OLD, "dwmapi.dll"), "dwmapi.dll.off": b"v3 dwmapi"}, [], V4_ZIP, True,
+                 True, id="update-turned-off"),
+    pytest.param({**without(OLD, "UE4SS.dll"), "UE4SS.dll.bak": b"v3 UE4SS", "UE4SS.dll.new": b"v4"},
+                 [], V4_ZIP, True, True, id="update-was-interrupted"),
+    pytest.param(OLD, [], without(V4_ZIP, "ue4ss/UE4SS.dll"), True, True, id="update-fails"),
     pytest.param(OLD, [], V4_ZIP, False, True, id="update-tampered"),
+    pytest.param(without(NEW, "ue4ss/UE4SS.dll"), [], V4_ZIP, True, True, id="reinstall"),
+    pytest.param(without(OLD, "UE4SS.dll"), [], V4_ZIP, True, True, id="reinstall-old-layout"),
     pytest.param(NEW, [], V4_ZIP, True, False, id="already-new"),
+    pytest.param({**OLD, **NEW}, [], V4_ZIP, True, False, id="already-new-both-layouts"),
     pytest.param({**OLD, "UE4SS.dll": real_dll(4, 1, 0)}, [], V4_ZIP, True, False, id="newer"),
 ])
 def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_ue4ss,
@@ -114,21 +137,54 @@ def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_u
     assert list((tmp_path / "temp").glob("UE4SS*")) == []  # ダウンロードしたものを残さない
 
 
+@pytest.mark.parametrize("before", [
+    pytest.param(OLD, id="may-not-work"),  # 新しい版で動かないことがある
+    pytest.param(without(OLD, "UE4SS.dll"), id="not-loaded"),  # 入れ直すと、前の場所のものは読まれない
+])
 @pytest.mark.parametrize("other_mod", [False, True])
-def test_names_the_other_mods_after_an_update(win64, install, other_mod) -> None:
-    files = {name: content for name, content in OLD.items() if other_mod or "BetterHud" not in name}
-    put(win64, files)
+def test_names_the_other_mods(win64, install, before, other_mod) -> None:
+    put(win64, {name: content for name, content in before.items()
+                if other_mod or "BetterHud" not in name})
     code, output = install()
     assert code == 0, output
     assert ("BetterHud" in output) is other_mod
 
 
-def test_failed_fresh_install_changes_nothing(win64, install) -> None:
-    """入れられなければ MOD も入れず、手で入れる方法を案内して 0 以外で終わること。"""
-    code, output = install(trusted=False)
+@pytest.mark.parametrize("before, trusted", [
+    pytest.param({}, False, id="tampered"),
+    pytest.param({"ue4ss": b""}, True, id="cannot-write"),  # フォルダを作れない
+])
+def test_failed_fresh_install_changes_nothing(win64, install, before, trusted) -> None:
+    """入れられなければ MOD も入れず、手で入れる方法を案内して 0 以外で終わること。
+
+    dwmapi.dll だけを置いてしまうと、ゲームが起動しなくなる。
+    """
+    put(win64, before)
+    code, output = install(trusted=trusted)
     assert code == 1, output
     assert "UE4SS_v4.0.0.zip" in output
-    assert [p.name for p in win64.iterdir()] == [setup_wizard.GAME_EXE]
+    assert without(tree(win64), setup_wizard.GAME_EXE) == before
+
+
+def test_failed_fresh_install_is_not_taken_as_installed(empty_game, win64, install) -> None:
+    """dwmapi.dll を置けなかったら、UE4SS.dll も残さないこと。"""
+    put(win64, {"dwmapi.dll": PYTHON_DLL})
+    with loaded(win64 / "dwmapi.dll"):
+        code, output = install()
+    assert code == 1, output
+    assert setup_wizard.ue4ss_dir(empty_game) is None
+    assert (win64 / "dwmapi.dll").read_bytes() == PYTHON_DLL
+
+
+def test_failed_update_keeps_the_old_version(win64, install) -> None:
+    """前の UE4SS.dll を .bak にできなければ、前の版のまま続け、途中のファイルを残さないこと。"""
+    put(win64, {**OLD, "UE4SS.dll.bak": PYTHON_DLL})
+    with loaded(win64 / "UE4SS.dll.bak"):
+        code, output = install()
+    assert code == 0, output
+    after = tree(win64)
+    assert after["UE4SS.dll"] == OLD["UE4SS.dll"]
+    assert "UE4SS.dll.new" not in after
 
 
 def test_uninstall_cleans_both_layouts(win64, install) -> None:

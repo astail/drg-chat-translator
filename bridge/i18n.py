@@ -361,15 +361,15 @@ _M.update({
         "ru": "Обновление UE4SS до {new}...",
     },
     "w.ue4ss.updated": {
-        "ja": "UE4SS を {new} に更新しました（前の DLL は .bak に残しています）。"
+        "ja": "UE4SS を {new} に更新しました（前の UE4SS.dll は .bak に残しています）。"
               "ゲームを起動中なら、次に起動したときから使われます",
-        "en": "Updated UE4SS to {new} (the old DLLs are kept as .bak). "
+        "en": "Updated UE4SS to {new} (the old UE4SS.dll is kept as .bak). "
               "If the game is running, the new version is used from the next launch",
-        "ko": "UE4SS 를 {new} 버전으로 업데이트했습니다 (이전 DLL 은 .bak 으로 남겨 두었습니다). "
+        "ko": "UE4SS 를 {new} 버전으로 업데이트했습니다 (이전 UE4SS.dll 은 .bak 으로 남겨 두었습니다). "
               "게임이 실행 중이면 다음에 실행할 때부터 사용됩니다",
-        "zh": "已把 UE4SS 更新到 {new}（旧的 DLL 保留为 .bak）。如果游戏正在运行，下次启动时生效",
-        "zh-tw": "已把 UE4SS 更新到 {new}（舊的 DLL 保留為 .bak）。如果遊戲正在執行，下次啟動時生效",
-        "ru": "UE4SS обновлён до {new} (старые DLL сохранены как .bak). "
+        "zh": "已把 UE4SS 更新到 {new}（旧的 UE4SS.dll 保留为 .bak）。如果游戏正在运行，下次启动时生效",
+        "zh-tw": "已把 UE4SS 更新到 {new}（舊的 UE4SS.dll 保留為 .bak）。如果遊戲正在執行，下次啟動時生效",
+        "ru": "UE4SS обновлён до {new} (старый UE4SS.dll сохранён как .bak). "
               "Если игра запущена, новая версия заработает со следующего запуска",
     },
     "w.ue4ss.update_failed": {

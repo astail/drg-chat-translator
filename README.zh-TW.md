@@ -136,12 +136,13 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 
 **UE4SS（讓 MOD 運作的外部工具）如果比 v4.0.0 舊，也會自動更新。** v0.8.4 或更早版本的 DRGTranslate
 裝入的 v3.0.1 就屬於這種情況。啟動 `DRGTranslate.exe` 後，它會從官方發布頁下載並替換，黑色視窗中會顯示
-「已把 UE4SS 更新到 v4.0.0」。如果遊戲正在執行，下次啟動時生效。被替換的只有 `UE4SS.dll` 和 `dwmapi.dll`
-（舊檔案會在檔名後加上 `.bak` 保留），其他 MOD 和設定維持不變。
+「已把 UE4SS 更新到 v4.0.0」。如果遊戲正在執行，下次啟動時生效。被替換的只有 `UE4SS.dll`
+（舊檔案保留為 `UE4SS.dll.bak`），其他 MOD 和設定維持不變。
 
 不過，如果其他 MOD 不支援 v4.0.0，遊戲可能會當掉，或者那個 MOD 可能無法運作（用 C++ 撰寫的 MOD 需要
-針對 UE4SS 的版本重新編譯）。請安裝該 MOD 的新版本。如果一定要換回 v3.0.1，請關閉遊戲，把兩個 `.bak`
-檔案改回原來的名稱，並且 DRGTranslate 也使用 v0.8.4（新版 DRGTranslate 每次啟動都會更新 UE4SS）。
+針對 UE4SS 的版本重新編譯）。請安裝該 MOD 的新版本。如果一定要換回 v3.0.1，請關閉遊戲，刪除 `UE4SS.dll`，
+再把 `UE4SS.dll.bak` 改名為 `UE4SS.dll`，並且 DRGTranslate 也使用 v0.8.4（新版 DRGTranslate 每次啟動都會
+更新 UE4SS）。
 
 > **關於防毒軟體的警告**
 >
@@ -494,6 +495,11 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   載入狀況會寫在 `Win64\ue4ss\UE4SS.log`（每次啟動都會重寫）。
   UE4SS 的獨立主控台視窗為了穩定性預設是關閉的。想看的話，把
   `Win64\ue4ss\UE4SS-settings.ini` 的 `GuiConsoleEnabled` 設為 `1`。
+
+**顯示 `Failed to load UE4SS.dll`，遊戲無法啟動**
+: `UE4SS.dll` 不見了，例如被防毒軟體隔離時就會這樣。如果被隔離了，請還原它並加入排除項目。
+  否則刪除 `settings.ini` 後啟動 `DRGTranslate.exe`，重新回答一次和第一次相同的問題，就會重新安裝。
+  如果想先只玩遊戲，請把 `FSD\Binaries\Win64\dwmapi.dll` 改名為 `dwmapi.dll.off`。
 
 **UE4SS 記錄檔中出現 `Lost the bridge`**
 : `DRGTranslate.exe` 沒有在執行。請比遊戲先啟動它。

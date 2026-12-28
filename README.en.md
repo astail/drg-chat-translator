@@ -152,13 +152,13 @@ says, close the game, delete `settings.ini` and start `DRGTranslate.exe` again.
 v4.0.0.** That means v3.0.1, which DRGTranslate v0.8.4 and earlier installed. When you start
 `DRGTranslate.exe`, it downloads the official release, replaces the old version and says
 "Updated UE4SS to v4.0.0" in the console window. If the game is running, the new version is
-used from the next launch. Only `UE4SS.dll` and `dwmapi.dll` are replaced (the old ones are
-kept with `.bak` added to their names); your other mods and settings stay as they are.
+used from the next launch. Only `UE4SS.dll` is replaced (the old one is kept as
+`UE4SS.dll.bak`); your other mods and settings stay as they are.
 
 If one of your other mods does not support v4.0.0, though, the game may crash or that mod may
 stop working (mods written in C++ have to be rebuilt for each UE4SS version). Install a newer
-version of that mod. If you really need v3.0.1 back, close the game, rename the two `.bak`
-files to their original names, and use DRGTranslate v0.8.4 as well (newer versions update
+version of that mod. If you really need v3.0.1 back, close the game, delete `UE4SS.dll` and
+rename `UE4SS.dll.bak` to `UE4SS.dll`. Use DRGTranslate v0.8.4 as well (newer versions update
 UE4SS every time they start).
 
 > **About antivirus warnings**
@@ -553,6 +553,13 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
   What was loaded is written to `Win64\ue4ss\UE4SS.log` (rewritten on every launch).
   The separate UE4SS console window is off by default for stability; set `GuiConsoleEnabled`
   to `1` in `Win64\ue4ss\UE4SS-settings.ini` if you want to see it.
+
+**The game does not start and says `Failed to load UE4SS.dll`**
+: `UE4SS.dll` is gone, for example because your antivirus quarantined it. If it was
+  quarantined, restore it and add an exclusion. Otherwise delete `settings.ini`, start
+  `DRGTranslate.exe` and answer the same questions as the first time again; it will be
+  installed again. To play without the mod in the meantime, rename
+  `FSD\Binaries\Win64\dwmapi.dll` to `dwmapi.dll.off`.
 
 **The UE4SS log says `Lost the bridge`**
 : `DRGTranslate.exe` is not running. Start it before the game.
