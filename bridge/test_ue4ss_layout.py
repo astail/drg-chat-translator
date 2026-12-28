@@ -102,10 +102,9 @@ def test_hardens_the_settings_that_are_used(empty_game, win64, folder) -> None:
     assert (win64 / other / SETTINGS).read_text(encoding="utf-8") == UNSAFE
 
 
-def test_fresh_install(empty_game, win64, mod_source, serve_ue4ss, monkeypatch, capsys) -> None:
-    """何も無いところから入れると、すべて ue4ss の下にそろうこと。"""
+def test_fresh_install(empty_game, win64, mod_source, serve_ue4ss, capsys) -> None:
+    """何も無いところから入れると、聞かれずに、すべて ue4ss の下にそろうこと。"""
     serve_ue4ss()
-    monkeypatch.setattr("builtins.input", lambda prompt: "")
     assert install_ue4ss(empty_game) is True
     assert install_mod(empty_game, mod_source) is True
 
@@ -120,13 +119,12 @@ def test_fresh_install(empty_game, win64, mod_source, serve_ue4ss, monkeypatch, 
 
 
 def test_fresh_install_tells_about_mods_that_are_no_longer_loaded(
-        empty_game, win64, serve_ue4ss, monkeypatch, capsys) -> None:
+        empty_game, win64, serve_ue4ss, capsys) -> None:
     """v3 の DLL だけ消して入れ直すと、前の配置の MOD は読まれなくなる。利用者の MOD だけを挙げること。"""
     put(win64, "Mods/BetterHud/Scripts/main.lua", "Mods/Keybinds/Scripts/main.lua",
         "Mods/ConsoleEnablerMod/Scripts/main.lua", f"Mods/{MOD_NAME}/Scripts/main.lua",
         "Mods/shared/UEHelpers/UEHelpers.lua", "Mods/mods.txt")
     serve_ue4ss()
-    monkeypatch.setattr("builtins.input", lambda prompt: "")
     assert install_ue4ss(empty_game) is True
     warning = [line for line in capsys.readouterr().out.splitlines() if "BetterHud" in line]
     assert len(warning) == 1

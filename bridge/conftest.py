@@ -8,7 +8,7 @@
 - no_real_game … （自動）実機のゲームフォルダを見つけない。MOD を書き換えないように
 - empty_game   … UE4SS も MOD も入っていないゲームフォルダ
 - win64        … empty_game の FSD/Binaries/Win64
-- make_ue4ss_zip … 偽物の UE4SS の zip を作る（既定は v4 の配布 zip と同じ配置）
+- make_ue4ss_zip … 偽物の UE4SS の zip を作る（既定は v4 の配布 zip と同じ配置）。fake_dll は中の DLL
 - serve_ue4ss  … UE4SS のダウンロードを、その zip に差し替える
 - install_ps1  … install.ps1 を Windows PowerShell で動かす
 - isolated     … main() を走らせても、環境変数・表示言語・ログの設定をほかのテストに残さない
@@ -22,6 +22,7 @@ import io
 import logging
 import os
 import shutil
+import struct
 import subprocess
 import time
 import zipfile
@@ -59,20 +60,26 @@ def win64(empty_game) -> Path:
     return Path(setup_wizard.win64_dir(empty_game))
 
 
+def fake_dll(name: str, major: int, minor: int, patch: int) -> bytes:
+    """版の情報（VS_FIXEDFILEINFO）だけが、本物の DLL と同じ形で入っているファイル。"""
+    return (name.encode() + b"\xbd\x04\xef\xfe\x00\x00\x01\x00"
+            + struct.pack("<4H", minor, major, 0, patch) + b"rest")
+
+
 # UE4SS v4 の配布 zip と同じ配置。中身は、どこから来たか見分けがつけばよい
 UE4SS_V4_FILES = {
-    "dwmapi.dll": "v4 dwmapi",
-    "ue4ss/UE4SS.dll": "v4 UE4SS",
-    "ue4ss/UE4SS-settings.ini": "[Debug]\nGuiConsoleEnabled = 1\nEnableDumping = 1\n",
-    "ue4ss/Mods/mods.txt": "ConsoleEnablerMod : 1\n\n; Built-in keybinds\nKeybinds : 1\n",
-    "ue4ss/Mods/ConsoleEnablerMod/Scripts/main.lua": "",
-    "ue4ss/Mods/Keybinds/Scripts/main.lua": "",
+    "dwmapi.dll": b"v4 dwmapi",
+    "ue4ss/UE4SS.dll": fake_dll("v4 UE4SS", 4, 0, 0),
+    "ue4ss/UE4SS-settings.ini": b"[Debug]\nGuiConsoleEnabled = 1\nEnableDumping = 1\n",
+    "ue4ss/Mods/mods.txt": b"ConsoleEnablerMod : 1\n\n; Built-in keybinds\nKeybinds : 1\n",
+    "ue4ss/Mods/ConsoleEnablerMod/Scripts/main.lua": b"",
+    "ue4ss/Mods/Keybinds/Scripts/main.lua": b"",
 }
 
 
 @pytest.fixture
 def make_ue4ss_zip():
-    def make(files: dict[str, str] = UE4SS_V4_FILES) -> bytes:
+    def make(files: dict[str, bytes] = UE4SS_V4_FILES) -> bytes:
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
             for name, content in files.items():
@@ -84,7 +91,7 @@ def make_ue4ss_zip():
 
 @pytest.fixture
 def serve_ue4ss(make_ue4ss_zip, monkeypatch):
-    def serve(files: dict[str, str] = UE4SS_V4_FILES, trusted: bool = True) -> list[str]:
+    def serve(files: dict[str, bytes] = UE4SS_V4_FILES, trusted: bool = True) -> list[str]:
         """trusted=False なら SHA-256 が合わない zip になる。取りにきた URL が溜まるリストを返す。"""
         data = make_ue4ss_zip(files)
         urls: list[str] = []

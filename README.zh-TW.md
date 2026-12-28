@@ -91,7 +91,8 @@ LICENSE               授權（MIT）
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] 正在檢查 UE4SS
     !!  尚未安裝 UE4SS。MOD 需要它才能運作。
-    現在下載並安裝嗎？ (Y/n):
+    正在下載...
+    OK  已安裝: ...\FSD\Binaries\Win64
 [4] 正在複製 MOD
     OK  ...\Mods\DRGTranslate
     OK  已寫入 mods.txt（DRGTranslate : 1）
@@ -133,11 +134,14 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 如果找不到遊戲資料夾（例如遊戲位置是你手動輸入的），MOD 不會自動更換。這時請依照黑色視窗的
 提示，關閉遊戲，刪除 `settings.ini`，再重新啟動 `DRGTranslate.exe`。
 
-**UE4SS（讓 MOD 運作的外部工具）不會自動更新。** 繼續使用 v0.8.4 或更早版本的 DRGTranslate 裝入的
-UE4SS v3.0.1，翻譯也會照常運作。想換成 v4.0.0 時，請關閉遊戲，刪除 `settings.ini`，再重新啟動
-`DRGTranslate.exe`，並在 `[3]` 的「更新到 v4.0.0 嗎？」回答 `y`。被替換的只有 `UE4SS.dll` 和
-`dwmapi.dll`，其他 MOD 會原樣保留。想換回來時，刪除新的這兩個檔案，再把 `UE4SS.dll.bak` 和
-`dwmapi.dll.bak` 檔名中的 `.bak` 去掉。
+**UE4SS（讓 MOD 運作的外部工具）如果比 v4.0.0 舊，也會自動更新。** v0.8.4 或更早版本的 DRGTranslate
+裝入的 v3.0.1 就屬於這種情況。啟動 `DRGTranslate.exe` 後，它會從官方發布頁下載並替換，黑色視窗中會顯示
+「已把 UE4SS 更新到 v4.0.0」。如果遊戲正在執行，下次啟動時生效。被替換的只有 `UE4SS.dll` 和 `dwmapi.dll`
+（舊檔案會在檔名後加上 `.bak` 保留），其他 MOD 和設定維持不變。
+
+不過，如果其他 MOD 不支援 v4.0.0，遊戲可能會當掉，或者那個 MOD 可能無法運作（用 C++ 撰寫的 MOD 需要
+針對 UE4SS 的版本重新編譯）。請安裝該 MOD 的新版本。如果一定要換回 v3.0.1，請關閉遊戲，把兩個 `.bak`
+檔案改回原來的名稱，並且 DRGTranslate 也使用 v0.8.4（新版 DRGTranslate 每次啟動都會更新 UE4SS）。
 
 > **關於防毒軟體的警告**
 >
@@ -479,7 +483,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   `DRGTranslate.exe`，重新回答一次和第一次相同的問題即可解決。
   如果還是當掉，把 `mods.txt` 裡的 `DRGTranslate : 1` 改成 `: 0` 後啟動，看看是不是 MOD
   本身的問題。
-  如果是更新 UE4SS 之後才開始當掉的，請[換回之前的版本](#更新到新版本時)。
+  如果是 UE4SS 更新之後才開始當掉的，請確認其他 MOD 是否支援 v4.0.0
+  （參見[更新到新版本時](#更新到新版本時)）。
 
   另外，v0.2.2 有啟動後立刻當掉的問題，已在 v0.2.3 修正。
 
@@ -558,7 +563,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 | | 授權 | 處理方式 |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未內建。** 第一次啟動時從官方發布頁取得 |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未內建。** 未安裝或版本過舊時，從官方發布頁取得 |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 未設定 | 沒有引入其程式碼。見下文 |
 | DeepL / Anthropic / OpenAI | 各公司的使用條款 | API 金鑰由使用者自行準備。遵守各公司條款是使用者的責任 |
 

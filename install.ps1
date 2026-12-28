@@ -4,23 +4,20 @@
 
 .DESCRIPTION
     - Deep Rock Galactic のインストール先を自動検出（Steam のライブラリを走査）
-    - UE4SS の有無を確認（-InstallUE4SS を付けると GitHub から取得して展開）
-    - 以前このスクリプトが入れた古い UE4SS は、-UpdateUE4SS を付けたときだけ更新
+    - UE4SS が無ければ GitHub から取得して展開し、古ければ新しい版に入れ替え（聞かずに行う）
     - mod フォルダを UE4SS の Mods 配下へコピーし、mods.txt に登録
     - settings.ini を用意し、通信フォルダを作成
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install.ps1
-    powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallUE4SS
-    powershell -ExecutionPolicy Bypass -File .\install.ps1 -UpdateUE4SS
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrary\steamapps\common\Deep Rock Galactic"
 #>
 
 [CmdletBinding()]
 param(
     [string]$GamePath,
+    # 付けなくても UE4SS を入れるので、今は何もしない。以前の手順どおりに付けた人が止まらないように残してある
     [switch]$InstallUE4SS,
-    [switch]$UpdateUE4SS,
     [string]$UE4SSVersion = "v4.0.0",
     [switch]$Uninstall
 )
@@ -47,12 +44,6 @@ function Save-ModsTxt($path, $lines) {
 $KnownUE4SSSha256 = @{
     "v4.0.0" = "251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45"
     "v3.0.1" = "4b47d4bceddd2f561a4e395bfa00924ccfc945af576a2d0c613e6537846c57ec"
-}
-# 以前の DRGTranslate が入れていた UE4SS.dll の SHA-256。v3 の DLL には版の情報が入って
-# いないので、中身で見分ける。ここに無い DLL（利用者が自分で入れた版など）には触らない。
-# bridge/setup_wizard.py の UE4SS_OLD_DLLS と一緒に更新する
-$OldUE4SSDll = @{
-    "8ac18fbffc1ef96b0662d4a2d537b3f224c26d65caaba7989a9404c566102b26" = "v3.0.1"
 }
 $ModName = "DRGTranslate"
 # UE4SS に同梱のサンプル MOD（mods.txt で無効にする）
@@ -150,7 +141,15 @@ function Find-UE4SSItem($name) {
     return $null
 }
 
-# UE4SS の配布 zip を取ってきて、SHA-256 を照合してから展開する
+# UE4SS が $UE4SSVersion より古いか。v3.0.1 以前の DLL には版の情報が入っていないので 0.0.0 になる。
+# ウィザードの ue4ss_outdated と同じ
+function Test-UE4SSOutdated {
+    $v = (Get-Item (Join-Path (Get-UE4SSDir) "UE4SS.dll")).VersionInfo
+    $installed = [version]"$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart)"
+    return $installed -lt ($UE4SSVersion.TrimStart("v") -as [version])
+}
+
+# UE4SS の配布 zip を取ってきて、SHA-256 を照合してから展開する。できなければ例外を投げる
 function Expand-UE4SS($dest) {
     $url = "https://github.com/UE4SS-RE/RE-UE4SS/releases/download/$UE4SSVersion/UE4SS_$UE4SSVersion.zip"
     $zip = Join-Path $env:TEMP "UE4SS_$UE4SSVersion.zip"
@@ -162,7 +161,7 @@ function Expand-UE4SS($dest) {
         $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
         if ($got -ne $want) {
             Remove-Item $zip -Force
-            Die "ダウンロードした UE4SS の zip が想定のものと違います（SHA-256 が一致しません）。展開せずに止めました。"
+            throw "ダウンロードした UE4SS の zip が想定のものと違います（SHA-256 が一致しません）。展開せずに止めました"
         }
         Ok "SHA-256 を確認しました"
     } else {
@@ -205,58 +204,58 @@ if ($Uninstall) {
     exit 0
 }
 
+$SampleOrOurs = $SampleMods + @("shared", "keybinds", $ModName, "$ModName.bak")
+# 利用者が自分で入れた MOD（UE4SS 同梱のものと DRGTranslate を除く）。ウィザードの other_mods と同じ
+function Get-OtherMods($dir) {
+    @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue |
+      Where-Object { $SampleOrOurs -notcontains $_.Name } | ForEach-Object { $_.Name })
+}
+
+$updated = $false
 $UE4SSDir = Get-UE4SSDir
-if ($UE4SSDir) {
-    $old = $OldUE4SSDll[(Get-FileHash (Join-Path $UE4SSDir "UE4SS.dll") -Algorithm SHA256).Hash.ToLower()]
-    if ($old -and -not $UpdateUE4SS) {
-        Info "UE4SS は以前の版（$old）です。このままでも動きます。$UE4SSVersion に上げるときは -UpdateUE4SS を付けてください（ほかの MOD を入れているなら、その版で動くか確かめてから）"
-    } elseif ($old) {
-        # 前の配置のまま、UE4SS.dll と dwmapi.dll だけを入れ替える。zip をそのまま展開すると
-        # Win64\ue4ss ができて、Win64\Mods に入れてある他の MOD が黙って読まれなくなる。
-        # ウィザードの replace_ue4ss_dlls と同じ
-        $tmp = Join-Path $env:TEMP "UE4SS_$UE4SSVersion"
-        $parked = @()
-        try {
-            Expand-UE4SS $tmp
-            foreach ($rel in @("ue4ss\UE4SS.dll", "dwmapi.dll")) {
-                $new = Join-Path $tmp $rel
-                $current = Join-Path $UE4SSDir (Split-Path -Leaf $rel)
-                if (Test-Path $current) { Move-Item $current "$current.bak" -Force; $parked += $current }
-                Copy-Item $new $current
-            }
-        } catch {
-            foreach ($current in $parked) { Move-Item "$current.bak" $current -Force }
-            Die "UE4SS を更新できませんでした: $($_.Exception.Message)（$old のままです）"
-        } finally {
-            if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-        }
-        Ok "UE4SS を $old から $UE4SSVersion に更新しました（前の DLL は .bak に残しました）"
-    } elseif ($UpdateUE4SS) {
-        Info "入っている UE4SS は、DRGTranslate が以前入れた版ではないので、そのままにします"
-    }
-} else {
-    if ($InstallUE4SS) {
+if (-not $UE4SSDir) {
+    Warn "UE4SS が入っていません。MOD の動作に必要なので入れます"
+    try {
         Expand-UE4SS $Win64
-        Ok "UE4SS を展開しました"
-        # DLL だけ消して入れ直した人など。前の配置の MOD は、黙って読まれなくなる
-        $unused = Join-Path $Win64 "Mods"
-        $known = $SampleMods + @("shared", "keybinds", $ModName, "$ModName.bak")
-        $left = @(Get-ChildItem $unused -Directory -ErrorAction SilentlyContinue |
-                  Where-Object { $known -notcontains $_.Name } | ForEach-Object { $_.Name })
-        if ($left.Count -gt 0) {
-            Warn ("$unused にある MOD（" + ($left -join ", ") + "）は読み込まれません。使うときは " +
-                  (Find-UE4SSItem "Mods") + " へ移し、そこの mods.txt にも書いてください")
-        }
-    } else {
-        Warn "UE4SS が見つかりません。"
+    } catch {
+        Warn "UE4SS を入れられませんでした: $($_.Exception.Message)"
         Write-Host ""
-        Write-Host "  次のどちらかを行ってください:" -ForegroundColor Yellow
-        Write-Host "   (a) このスクリプトを -InstallUE4SS 付きで実行して自動導入する"
-        Write-Host "   (b) https://github.com/UE4SS-RE/RE-UE4SS/releases から UE4SS_$UE4SSVersion.zip を"
-        Write-Host "       ダウンロードし、中身を次のフォルダへ展開する:"
-        Write-Host "       $Win64" -ForegroundColor White
+        Write-Host "  https://github.com/UE4SS-RE/RE-UE4SS/releases から UE4SS_$UE4SSVersion.zip を"
+        Write-Host "  ダウンロードし、中身を次のフォルダへ展開してください:"
+        Write-Host "    $Win64" -ForegroundColor White
         Write-Host ""
         Die "UE4SS の導入後にもう一度実行してください。"
+    }
+    Ok "UE4SS を展開しました"
+    # DLL だけ消して入れ直した人など。前の配置の MOD は、黙って読まれなくなる
+    $unused = Join-Path $Win64 "Mods"
+    $left = @(Get-OtherMods $unused)
+    if ($left.Count -gt 0) {
+        Warn ("$unused にある MOD（" + ($left -join ", ") + "）は読み込まれません。使うときは " +
+              (Find-UE4SSItem "Mods") + " へ移し、そこの mods.txt にも書いてください")
+    }
+} elseif (Test-UE4SSOutdated) {
+    # 置き場所は前のまま、UE4SS.dll と dwmapi.dll だけを入れ替える。zip をそのまま展開すると
+    # Win64\ue4ss ができて、Win64\Mods に入れてある他の MOD が黙って読まれなくなる。
+    # 名前を変えてから置くのは、ゲームの起動中でも入れ替えられるようにするため。
+    # MOD は前の版でも動くので、できなければ今のまま続ける。ウィザードの update_ue4ss と同じ
+    $tmp = Join-Path $env:TEMP "UE4SS_$UE4SSVersion"
+    $parked = @()
+    try {
+        Expand-UE4SS $tmp
+        foreach ($rel in @("dwmapi.dll", "ue4ss\UE4SS.dll")) {
+            $dir = if ($rel -eq "dwmapi.dll") { $Win64 } else { $UE4SSDir }
+            $current = Join-Path $dir (Split-Path -Leaf $rel)
+            if (Test-Path $current) { Move-Item $current "$current.bak" -Force; $parked += $current }
+            Copy-Item (Join-Path $tmp $rel) $current
+        }
+        Ok "UE4SS を $UE4SSVersion に更新しました（前の DLL は .bak に残しました）"
+        $updated = $true
+    } catch {
+        foreach ($current in $parked) { Move-Item "$current.bak" $current -Force }
+        Warn "UE4SS を $UE4SSVersion に更新できませんでした: $($_.Exception.Message)（前の版のまま続けます）"
+    } finally {
+        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     }
 }
 
@@ -266,6 +265,11 @@ if (-not $ModsDir) {
     New-Item -ItemType Directory -Path $ModsDir -Force | Out-Null
 }
 Ok "Mods フォルダ: $ModsDir"
+$others = @(Get-OtherMods $ModsDir)
+if ($updated -and $others.Count -gt 0) {
+    Warn ("ほかの MOD（" + ($others -join ", ") + "）は、UE4SS $UE4SSVersion に対応した版が必要なことが" +
+          "あります。ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しい版を入れてください")
+}
 
 $SettingsIni = Find-UE4SSItem "UE4SS-settings.ini"
 if ($SettingsIni) {

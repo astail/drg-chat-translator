@@ -9,6 +9,7 @@ zip を展開して settings.ini だけ前のフォルダから持ってくる�
 from __future__ import annotations
 
 import logging
+import threading
 
 import pytest
 
@@ -84,6 +85,30 @@ def test_nothing_is_installed_without_a_mod(game) -> None:
 
 def test_game_not_found_does_nothing() -> None:
     update_mod()  # conftest で find_game は None。例外にならないこと
+
+
+def test_translation_starts_before_ue4ss_is_updated(isolated, monkeypatch) -> None:
+    """UE4SS は数MB あるので、取ってくるのを待たずに翻訳を始めること。"""
+    updating, release = threading.Event(), threading.Event()
+    log: list[str] = []
+
+    def slow_update() -> None:
+        updating.set()
+        release.wait(5)
+        log.append("UE4SS を更新した")
+
+    def run_loop(self) -> None:
+        assert updating.wait(5)
+        log.append("翻訳を始めた")
+        release.set()
+
+    monkeypatch.setattr(drg_bridge, "update_ue4ss", slow_update)
+    monkeypatch.setattr(drg_bridge.Bridge, "run_loop", run_loop)
+    ini = isolated / "settings.ini"
+    ini.write_text("DRGT_PROVIDER=deepl\nDEEPL_AUTH_KEY=dummy:fx\n", encoding="utf-8")
+    assert drg_bridge.main(["--no-overlay", "--config", str(ini),
+                            "--dir", str(isolated / "ipc")]) == 0
+    assert log[0] == "翻訳を始めた"
 
 
 def test_failed_copy_keeps_old_mod_and_warns(game, monkeypatch, caplog) -> None:

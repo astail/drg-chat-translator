@@ -102,7 +102,8 @@ first, and everything after that is shown in the language you picked.**
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] Checking UE4SS
     !!  UE4SS is not installed. The mod needs it to run.
-    Download and install it now? (Y/n):
+    Downloading...
+    OK  Installed: ...\FSD\Binaries\Win64
 [4] Copying the mod
     OK  ...\Mods\DRGTranslate
     OK  Registered in mods.txt (DRGTranslate : 1)
@@ -147,12 +148,18 @@ If the game folder cannot be found (for example because you typed the game's loc
 in yourself), the mod is not replaced automatically. In that case, as the console window
 says, close the game, delete `settings.ini` and start `DRGTranslate.exe` again.
 
-**UE4SS (the external tool the mod runs on) is not updated automatically.** UE4SS v3.0.1,
-which DRGTranslate v0.8.4 and earlier installed, still works, and translation is the same
-with it. To move to v4.0.0, close the game, delete `settings.ini`, start `DRGTranslate.exe`
-again and answer `y` to "Update to v4.0.0?" in step `[3]`. Only `UE4SS.dll` and `dwmapi.dll`
-are replaced; your other mods stay as they are. To go back, delete the two new files and
-remove `.bak` from the names of `UE4SS.dll.bak` and `dwmapi.dll.bak`.
+**UE4SS (the external tool the mod runs on) is updated automatically too, if it is older than
+v4.0.0.** That means v3.0.1, which DRGTranslate v0.8.4 and earlier installed. When you start
+`DRGTranslate.exe`, it downloads the official release, replaces the old version and says
+"Updated UE4SS to v4.0.0" in the console window. If the game is running, the new version is
+used from the next launch. Only `UE4SS.dll` and `dwmapi.dll` are replaced (the old ones are
+kept with `.bak` added to their names); your other mods and settings stay as they are.
+
+If one of your other mods does not support v4.0.0, though, the game may crash or that mod may
+stop working (mods written in C++ have to be rebuilt for each UE4SS version). Install a newer
+version of that mod. If you really need v3.0.1 back, close the game, rename the two `.bak`
+files to their original names, and use DRGTranslate v0.8.4 as well (newer versions update
+UE4SS every time they start).
 
 > **About antivirus warnings**
 >
@@ -534,8 +541,8 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
   questions as the first time again.
   If it still crashes, change `DRGTranslate : 1` in `mods.txt` to `: 0` and start the
   game to find out whether this mod itself is the cause.
-  If the crashes started after you updated UE4SS,
-  [go back to the previous version](#updating-to-a-new-version).
+  If the crashes started after UE4SS was updated, check whether your other mods support
+  v4.0.0 (see [Updating to a new version](#updating-to-a-new-version)).
 
   Note that v0.2.2 had a bug that crashed the game right after startup. It was fixed in
   v0.2.3.
@@ -627,7 +634,7 @@ Please read Ghost Ship Games' UGC policy before installing.
 
 | | License | How it is handled |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **Not bundled.** It is fetched from the official release on the first launch |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **Not bundled.** It is fetched from the official release when it is missing or outdated |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | Not stated | No code taken from them. See below |
 | DeepL / Anthropic / OpenAI | Their own terms of service | You bring your own API key. Following their terms is your responsibility |
 

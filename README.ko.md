@@ -97,7 +97,8 @@ LICENSE               라이선스(MIT)
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] UE4SS 를 확인하는 중입니다
     !!  UE4SS 가 설치되어 있지 않습니다. 모드 동작에 필요합니다.
-    지금 다운로드해서 설치할까요? (Y/n):
+    다운로드 중...
+    OK  설치했습니다: ...\FSD\Binaries\Win64
 [4] 모드를 복사하는 중입니다
     OK  ...\Mods\DRGTranslate
     OK  mods.txt 에 등록했습니다 (DRGTranslate : 1)
@@ -141,12 +142,16 @@ LICENSE               라이선스(MIT)
 그때는 검은 창의 안내대로 게임을 종료하고, `settings.ini` 를 지운 뒤
 `DRGTranslate.exe` 를 다시 실행하세요.
 
-**UE4SS(모드를 동작시키는 외부 도구)는 자동으로 업데이트되지 않습니다.** v0.8.4 이하의
-DRGTranslate 로 설치한 UE4SS v3.0.1 그대로도 번역은 지금까지처럼 동작합니다. v4.0.0 으로 바꾸려면
-게임을 종료하고, `settings.ini` 를 지운 뒤 `DRGTranslate.exe` 를 다시 실행해 `[3]` 의
-"v4.0.0 버전으로 업데이트할까요?"에 `y` 로 답하세요. 교체되는 것은 `UE4SS.dll` 과 `dwmapi.dll`
-뿐이고, 다른 모드는 그대로 남습니다. 되돌리려면 새 파일 두 개를 지우고, `UE4SS.dll.bak` 과
-`dwmapi.dll.bak` 의 이름에서 `.bak` 을 떼세요.
+**UE4SS(모드를 동작시키는 외부 도구)도 v4.0.0 보다 오래됐으면 자동으로 업데이트합니다.** v0.8.4 이하의
+DRGTranslate 가 설치한 v3.0.1 이 여기에 해당합니다. `DRGTranslate.exe` 를 실행하면 공식 릴리스에서
+받아 교체하고, 검은 창에 "UE4SS 를 v4.0.0 버전으로 업데이트했습니다"라고 나옵니다. 게임이 실행 중이면
+다음에 실행할 때부터 사용됩니다. 교체되는 것은 `UE4SS.dll` 과 `dwmapi.dll` 뿐이고(이전 파일은 이름에
+`.bak` 을 붙여 남겨 둡니다), 다른 모드와 설정은 그대로입니다.
+
+다만 다른 모드가 v4.0.0 을 지원하지 않으면 게임이 튕기거나 그 모드가 동작하지 않을 수 있습니다(C++ 로
+만든 모드는 UE4SS 버전에 맞게 다시 빌드해야 합니다). 그 모드의 새 버전을 설치하세요. 꼭 v3.0.1 로
+되돌려야 한다면, 게임을 종료하고 `.bak` 파일 두 개를 원래 이름으로 되돌린 뒤 DRGTranslate 도 v0.8.4 를
+사용하세요(새 DRGTranslate 는 실행할 때마다 업데이트합니다).
 
 > **백신 프로그램 경고에 대해**
 >
@@ -508,7 +513,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   해결됩니다.
   그래도 튕긴다면 `mods.txt` 의 `DRGTranslate : 1` 을 `: 0` 으로 바꿔 실행해, 모드 본체가
   원인인지 확인하세요.
-  UE4SS 를 업데이트한 뒤부터 튕긴다면 [이전 버전으로 되돌리세요](#새-버전으로-업데이트할-때).
+  UE4SS 가 업데이트된 뒤부터 튕긴다면 다른 모드가 v4.0.0 을 지원하는지 확인하세요
+  ([새 버전으로 업데이트할 때](#새-버전으로-업데이트할-때)).
 
   참고로 v0.2.2 에는 실행 직후 튕기는 문제가 있었습니다. v0.2.3 에서 해결되었습니다.
 
@@ -593,7 +599,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 | | 라이선스 | 취급 |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **포함하지 않았습니다.** 처음 실행할 때 공식 릴리스에서 받습니다 |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **포함하지 않았습니다.** 설치되어 있지 않거나 오래됐을 때 공식 릴리스에서 받습니다 |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 미설정 | 코드는 가져오지 않았습니다. 아래 참조 |
 | DeepL / Anthropic / OpenAI | 각 사의 이용 약관 | API 키는 이용자가 준비합니다. 각 사의 약관 준수는 이용자의 책임입니다 |
 

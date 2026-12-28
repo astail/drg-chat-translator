@@ -1233,6 +1233,15 @@ def update_mod() -> None:
     log.info(t("b.mod.updated"), old, VERSION, dest)
 
 
+def update_ue4ss() -> None:
+    """ゲームフォルダの UE4SS が古ければ入れ替える。MOD を入れていないときは何もしない。"""
+    import setup_wizard
+
+    game = setup_wizard.find_game()
+    if game and setup_wizard.installed_mod_version(game) is not None:
+        setup_wizard.update_ue4ss(game, log.info, log.warning)
+
+
 def needs_setup(env_path: str) -> bool:
     """初回起動かどうか。設定ファイルが無ければ未セットアップ。"""
     return not os.path.exists(env_path)
@@ -1317,6 +1326,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_selftest(bridge)
     if not args.fake:
         update_mod()
+        # 数MB を取ってくるので、翻訳を待たせないように裏で動かす
+        threading.Thread(target=update_ue4ss, name="ue4ss", daemon=True).start()
 
     def on_signal(_sig, _frm):
         log.info(t("b.stopping"))

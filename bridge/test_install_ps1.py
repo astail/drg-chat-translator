@@ -10,43 +10,51 @@ from __future__ import annotations
 
 import hashlib
 import os
+import struct
+import sys
 from pathlib import Path
 
 import pytest
 
 import setup_wizard
+from conftest import UE4SS_V4_FILES
 
-pytestmark = pytest.mark.skipif(os.name != "nt", reason="install.ps1 は Windows PowerShell で動く")
+if os.name != "nt":
+    pytest.skip("install.ps1 は Windows PowerShell で動く", allow_module_level=True)
 
 ROOT = Path(__file__).resolve().parent.parent
-UNSAFE = "[Debug]\nGuiConsoleEnabled = 1\nEnableDumping = 1\n"
-OLD_DLL = "v3 UE4SS"
+
+
+def real_dll(major: int, minor: int, patch: int) -> bytes:
+    """本物の DLL の、版だけを書き換えたもの。PowerShell は本物の DLL からしか版を読めない。"""
+    data = (Path(sys.base_prefix) / "python3.dll").read_bytes()
+    at = data.index(setup_wizard.DLL_VERSION_MARK) + len(setup_wizard.DLL_VERSION_MARK)
+    return data[:at] + struct.pack("<4H", minor, major, 0, patch) + data[at + 8:]
+
+
+V4_ZIP = {**UE4SS_V4_FILES, "ue4ss/UE4SS.dll": real_dll(4, 0, 0)}
 OLD = {
-    "UE4SS.dll": OLD_DLL,
-    "dwmapi.dll": "v3 dwmapi",
-    "UE4SS-settings.ini": UNSAFE,
-    "Mods/mods.txt": "ConsoleEnablerMod : 1\nBetterHud : 1\nDRGTranslate : 0\n",
-    "Mods/BetterHud/Scripts/main.lua": "-- user mod\n",
-    "Mods/DRGTranslate/enabled.txt": "",
-    "Mods/DRGTranslate/Scripts/config.lua": "-- edited by user\n",
+    "UE4SS.dll": b"v3 UE4SS",  # v3.0.1 以前の DLL には、版の情報が入っていない
+    "dwmapi.dll": b"v3 dwmapi",
+    "UE4SS-settings.ini": b"\xef\xbb\xbf[Debug]\nGuiConsoleEnabled = 1\nEnableDumping = 1\n",
+    "Mods/mods.txt": b"ConsoleEnablerMod : 1\nBetterHud : 1\nDRGTranslate : 0\n",
+    "Mods/BetterHud/Scripts/main.lua": b"-- user mod\n",
+    "Mods/DRGTranslate/enabled.txt": b"",
+    "Mods/DRGTranslate/Scripts/config.lua": b"-- edited by user\n",
 }
 NEW = {f"ue4ss/{name}": content for name, content in OLD.items() if name != "dwmapi.dll"}
-NEW |= {"dwmapi.dll": "v4 dwmapi", "ue4ss/UE4SS.dll": "v4 UE4SS"}
+NEW |= {"dwmapi.dll": b"v4 dwmapi", "ue4ss/UE4SS.dll": real_dll(4, 0, 0)}
 
 
-def put(root: Path, files: dict[str, str]) -> None:
+def put(root: Path, files: dict[str, bytes]) -> None:
     for name, content in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content.encode())
+        path.write_bytes(content)
 
 
 def tree(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 @pytest.fixture
@@ -56,15 +64,14 @@ def install(tmp_path, empty_game, install_ps1, make_ue4ss_zip):
     ダウンロードは偽物の zip に差し替え、照合する SHA-256 も偽物のものにする。
     """
     zip_path = tmp_path / "ue4ss.zip"
-    old_dll = next(iter(setup_wizard.UE4SS_OLD_DLLS))
 
-    def run(*args: str, files: dict[str, str] | None = None, trusted: bool = True):
-        data = make_ue4ss_zip(files) if files else make_ue4ss_zip()
+    def run(*args: str, files: dict[str, bytes] = V4_ZIP, trusted: bool = True):
+        data = make_ue4ss_zip(files)
         zip_path.write_bytes(data)
 
         def edit(script: str) -> str:
-            script = script.replace(old_dll, sha256(OLD_DLL.encode()))
-            return script.replace(setup_wizard.UE4SS_SHA256, sha256(data)) if trusted else script
+            digest = hashlib.sha256(data).hexdigest()
+            return script.replace(setup_wizard.UE4SS_SHA256, digest) if trusted else script
 
         download = ("function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing) "
                     f"Copy-Item '{zip_path}' $OutFile }}")
@@ -73,59 +80,54 @@ def install(tmp_path, empty_game, install_ps1, make_ue4ss_zip):
     return run
 
 
-@pytest.mark.parametrize("before, answer, args", [
-    pytest.param({}, "y", ["-InstallUE4SS"], id="fresh"),
-    pytest.param(OLD, "y", ["-UpdateUE4SS"], id="update"),
-    pytest.param({**OLD, "UE4SS.dll.bak": "older", "dwmapi.dll.bak": "older"}, "y",
-                 ["-UpdateUE4SS"], id="update-again"),
-    pytest.param(OLD, "n", [], id="keep-old"),
-    pytest.param(NEW, "y", ["-UpdateUE4SS"], id="already-new"),
-    pytest.param({**OLD, "UE4SS.dll": "user's own build"}, "y", ["-UpdateUE4SS"], id="unknown"),
+NO_PROXY = {"ue4ss/UE4SS.dll": real_dll(4, 0, 0)}  # dwmapi.dll が無い zip
+
+
+@pytest.mark.parametrize("before, args, zip_files, trusted, downloads", [
+    pytest.param({}, [], V4_ZIP, True, True, id="fresh"),
+    pytest.param({}, ["-InstallUE4SS"], V4_ZIP, True, True, id="fresh-old-command"),
+    pytest.param(OLD, [], V4_ZIP, True, True, id="update"),
+    pytest.param({**OLD, "UE4SS.dll.bak": b"older", "dwmapi.dll.bak": b"older"}, [], V4_ZIP, True,
+                 True, id="update-again"),
+    pytest.param({**NEW, "ue4ss/UE4SS.dll": real_dll(3, 0, 1)}, [], V4_ZIP, True, True,
+                 id="update-development-build"),
+    pytest.param(OLD, [], NO_PROXY, True, True, id="update-fails"),
+    pytest.param(OLD, [], V4_ZIP, False, True, id="update-tampered"),
+    pytest.param(NEW, [], V4_ZIP, True, False, id="already-new"),
+    pytest.param({**OLD, "UE4SS.dll": real_dll(4, 1, 0)}, [], V4_ZIP, True, False, id="newer"),
 ])
-def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_ue4ss, monkeypatch,
-                                   before, answer, args) -> None:
+def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_ue4ss,
+                                   before, args, zip_files, trusted, downloads) -> None:
     put(win64, before)
-    code, output = install(*args)
+    code, output = install(*args, files=zip_files, trusted=trusted)
     assert code == 0, output
 
     wizard_game = str(tmp_path / "wizard")
     wizard_win64 = Path(setup_wizard.win64_dir(wizard_game))
-    put(wizard_win64, {setup_wizard.GAME_EXE: "", **before})
-    serve_ue4ss()
-    monkeypatch.setattr(setup_wizard, "UE4SS_OLD_DLLS", {sha256(OLD_DLL.encode()): "v3.0.1"})
-    monkeypatch.setattr("builtins.input", lambda prompt: answer)
+    put(wizard_win64, {setup_wizard.GAME_EXE: b"", **before})
+    urls = serve_ue4ss(zip_files, trusted=trusted)
     assert setup_wizard.install_ue4ss(wizard_game) is True
     assert setup_wizard.install_mod(wizard_game, str(ROOT / "mod" / "DRGTranslate")) is True
 
     assert tree(win64) == tree(wizard_win64)
+    assert (setup_wizard.UE4SS_URL in output) is bool(urls) is downloads
     assert list((tmp_path / "temp").glob("UE4SS*")) == []  # ダウンロードしたものを残さない
 
 
-def test_old_version_is_only_updated_on_request(win64, install) -> None:
-    """付け方を知らせるだけで、頼まれなければ UE4SS を入れ替えないこと。"""
-    put(win64, OLD)
+@pytest.mark.parametrize("other_mod", [False, True])
+def test_names_the_other_mods_after_an_update(win64, install, other_mod) -> None:
+    files = {name: content for name, content in OLD.items() if other_mod or "BetterHud" not in name}
+    put(win64, files)
     code, output = install()
-    assert code == 0 and "-UpdateUE4SS" in output and "v3.0.1" in output
-    assert (win64 / "UE4SS.dll").read_text() == OLD_DLL
-    assert not (win64 / "UE4SS.dll.bak").exists()
+    assert code == 0, output
+    assert ("BetterHud" in output) is other_mod
 
 
-@pytest.mark.parametrize("files, trusted", [
-    ({"ue4ss/UE4SS.dll": "v4 UE4SS"}, True),  # dwmapi.dll が無い zip: 1つ目を入れ替えたあとで失敗する
-    (None, False),
-])
-def test_failed_update_changes_nothing(tmp_path, win64, install, files, trusted) -> None:
-    put(win64, OLD)
-    before = tree(win64)
-    code, output = install("-UpdateUE4SS", files=files, trusted=trusted)
+def test_failed_fresh_install_changes_nothing(win64, install) -> None:
+    """入れられなければ MOD も入れず、手で入れる方法を案内して 0 以外で終わること。"""
+    code, output = install(trusted=False)
     assert code == 1, output
-    assert tree(win64) == before
-    assert list((tmp_path / "temp").glob("UE4SS*")) == []
-
-
-def test_tampered_zip_is_not_extracted(win64, install) -> None:
-    code, output = install("-InstallUE4SS", trusted=False)
-    assert code == 1, output
+    assert "UE4SS_v4.0.0.zip" in output
     assert [p.name for p in win64.iterdir()] == [setup_wizard.GAME_EXE]
 
 
@@ -133,7 +135,7 @@ def test_uninstall_cleans_both_layouts(win64, install) -> None:
     """UE4SS を手で入れ替えた人は両方の Mods に MOD が残りうる。どちらからも外し、ほかは変えないこと。"""
     put(win64, OLD)
     put(win64, NEW)
-    put(win64, {"Mods/DRGTranslate.bak/enabled.txt.off": ""})
+    put(win64, {"Mods/DRGTranslate.bak/enabled.txt.off": b""})
     before = tree(win64)
     code, output = install("-Uninstall")
     assert code == 0, output

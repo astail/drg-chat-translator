@@ -91,7 +91,8 @@ LICENSE               许可证（MIT）
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] 正在检查 UE4SS
     !!  尚未安装 UE4SS。MOD 需要它才能运行。
-    现在下载并安装吗？ (Y/n):
+    正在下载...
+    OK  已安装: ...\FSD\Binaries\Win64
 [4] 正在复制 MOD
     OK  ...\Mods\DRGTranslate
     OK  已写入 mods.txt（DRGTranslate : 1）
@@ -133,11 +134,14 @@ MOD 从 0.8.1 更新到 0.8.2"的消息）。旧的 MOD 保留在 `Mods\DRGTrans
 如果找不到游戏文件夹（例如游戏位置是你手动输入的），MOD 不会自动更换。这时请按照黑色窗口的
 提示，退出游戏，删除 `settings.ini`，再重新启动 `DRGTranslate.exe`。
 
-**UE4SS（让 MOD 运行的外部工具）不会自动更新。** 继续使用 v0.8.4 或更早版本的 DRGTranslate 装入的
-UE4SS v3.0.1，翻译也会照常工作。想换成 v4.0.0 时，请退出游戏，删除 `settings.ini`，再重新启动
-`DRGTranslate.exe`，并在 `[3]` 的"更新到 v4.0.0 吗？"回答 `y`。被替换的只有 `UE4SS.dll` 和
-`dwmapi.dll`，其他 MOD 会原样保留。想换回来时，删除新的这两个文件，再把 `UE4SS.dll.bak` 和
-`dwmapi.dll.bak` 文件名中的 `.bak` 去掉。
+**UE4SS（让 MOD 运行的外部工具）如果比 v4.0.0 旧，也会自动更新。** v0.8.4 或更早版本的 DRGTranslate
+装入的 v3.0.1 就属于这种情况。启动 `DRGTranslate.exe` 后，它会从官方发布页下载并替换，黑色窗口中会显示
+"已把 UE4SS 更新到 v4.0.0"。如果游戏正在运行，下次启动时生效。被替换的只有 `UE4SS.dll` 和 `dwmapi.dll`
+（旧文件会在文件名后加上 `.bak` 保留），其他 MOD 和设置保持不变。
+
+不过，如果其他 MOD 不支持 v4.0.0，游戏可能会崩溃，或者那个 MOD 可能无法工作（用 C++ 编写的 MOD 需要
+针对 UE4SS 的版本重新编译）。请安装该 MOD 的新版本。如果一定要换回 v3.0.1，请退出游戏，把两个 `.bak`
+文件改回原来的名字，并且 DRGTranslate 也使用 v0.8.4（新版 DRGTranslate 每次启动都会更新 UE4SS）。
 
 > **关于杀毒软件的警告**
 >
@@ -475,7 +479,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   `DRGTranslate.exe`，重新回答一遍和第一次相同的问题即可解决。
   如果还是崩溃，把 `mods.txt` 里的 `DRGTranslate : 1` 改成 `: 0` 后启动，看看是不是 MOD
   本身的问题。
-  如果是更新 UE4SS 之后才开始崩溃的，请[换回之前的版本](#更新到新版本时)。
+  如果是 UE4SS 更新之后才开始崩溃的，请确认其他 MOD 是否支持 v4.0.0
+  （参见[更新到新版本时](#更新到新版本时)）。
 
   另外，v0.2.2 存在启动后立刻崩溃的缺陷，已在 v0.2.3 中修复。
 
@@ -554,7 +559,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 | | 许可证 | 处理方式 |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未内置。** 第一次启动时从官方发布页获取 |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未内置。** 未安装或版本过旧时，从官方发布页获取 |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 未设置 | 没有引入其代码。见下文 |
 | DeepL / Anthropic / OpenAI | 各公司的使用条款 | API 密钥由使用者自行准备。遵守各公司条款是使用者的责任 |
 

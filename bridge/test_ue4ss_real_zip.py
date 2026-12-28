@@ -28,11 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MOD_SOURCE = str(ROOT / "mod" / MOD_NAME)
 
 
-@pytest.fixture(autouse=True)
-def say_yes(monkeypatch) -> None:
-    monkeypatch.setattr("builtins.input", lambda prompt: "y")
-
-
 def settings_of(path: Path) -> dict[str, str]:
     pairs = (line.split("=", 1) for line in path.read_text(encoding="utf-8-sig").splitlines()
              if "=" in line and not line.lstrip().startswith(";"))
@@ -49,37 +44,46 @@ def tree(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
+def check_install_ps1(tmp_path, install_ps1, before: dict[str, bytes], win64: Path) -> None:
+    """Windows では install.ps1 も動かし、ウィザードと同じものを取ってきて同じ結果になるか見る。"""
+    if os.name != "nt":
+        return
+    game = str(tmp_path / "ps1")
+    other = Path(setup_wizard.win64_dir(game))
+    for name, content in before.items():
+        (other / name).parent.mkdir(parents=True, exist_ok=True)
+        (other / name).write_bytes(content)
+    code, output = install_ps1(game)
+    assert code == 0, output
+    assert tree(other) == tree(win64)
+
+
 def test_fresh_install(tmp_path, empty_game, win64, install_ps1) -> None:
+    before = tree(win64)
     assert install_ue4ss(empty_game) is True
     assert install_mod(empty_game, MOD_SOURCE) is True
 
     root = win64 / "ue4ss"
     assert (win64 / "dwmapi.dll").is_file() and (root / "UE4SS.dll").is_file()
+    # DLL に版が入っていないと、起動するたびに「古い」と見なして取り直してしまう
+    assert setup_wizard.ue4ss_outdated(empty_game) is False
     # 項目の名前が変わると、書き込んだつもりで何も変わらない
     settings = settings_of(root / "UE4SS-settings.ini")
     assert setup_wizard.UE4SS_SAFE_SETTINGS.items() <= settings.items()
     # 同梱 MOD が増えると、「利用者が入れた MOD」と間違えたり、有効のまま残したりする
     assert setup_wizard.other_mods(str(root / "Mods")) == []
     assert enabled_mods(root / "Mods") == {"Keybinds", MOD_NAME}
-
-    if os.name == "nt":  # install.ps1 も同じものを取ってきて、同じ結果になること
-        game = str(tmp_path / "ps1")
-        other = Path(setup_wizard.win64_dir(game))
-        other.mkdir(parents=True)
-        (other / setup_wizard.GAME_EXE).write_bytes(b"")
-        code, output = install_ps1(game, "-InstallUE4SS")
-        assert code == 0, output
-        assert tree(other) == tree(win64)
+    check_install_ps1(tmp_path, install_ps1, before, win64)
 
 
-@pytest.mark.parametrize("version", sorted(set(setup_wizard.UE4SS_OLD_DLLS.values())))
-def test_update_from_an_old_version(empty_game, win64, version) -> None:
-    """以前の版の本物の zip を入れた状態から更新できること（UE4SS.dll の SHA-256 で見分けている）。"""
-    url = setup_wizard.UE4SS_URL.replace(UE4SS_VERSION, version)
+def test_update_from_v3(tmp_path, empty_game, win64, install_ps1) -> None:
+    """v0.8.4 までが入れていた v3.0.1 の本物の zip を入れた状態から、更新できること。"""
+    url = setup_wizard.UE4SS_URL.replace(UE4SS_VERSION, "v3.0.1")
     with urllib.request.urlopen(url, timeout=60) as resp:
         zipfile.ZipFile(io.BytesIO(resp.read())).extractall(win64)
     before = tree(win64)
     settings = "UE4SS-settings.ini"
+    assert setup_wizard.ue4ss_outdated(empty_game) is True
 
     assert install_ue4ss(empty_game) is True
     after = tree(win64)
@@ -88,3 +92,7 @@ def test_update_from_an_old_version(empty_game, win64, version) -> None:
     assert after.keys() - before.keys() == {"UE4SS.dll.bak", "dwmapi.dll.bak"}
     assert after["UE4SS.dll.bak"] == before["UE4SS.dll"]
     assert setup_wizard.UE4SS_SAFE_SETTINGS.items() <= settings_of(win64 / settings).items()
+    assert setup_wizard.ue4ss_outdated(empty_game) is False
+
+    assert install_mod(empty_game, MOD_SOURCE) is True
+    check_install_ps1(tmp_path, install_ps1, before, win64)

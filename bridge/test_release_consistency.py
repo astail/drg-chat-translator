@@ -46,14 +46,6 @@ def test_both_installers_check_the_same_ue4ss_hash() -> None:
     assert wizard == ps1
 
 
-def test_both_installers_know_the_same_old_ue4ss() -> None:
-    """更新の対象にする古い UE4SS.dll の SHA-256 が、2つのインストーラでそろっていること。"""
-    wizard = _read("bridge/setup_wizard.py", r"^UE4SS_OLD_DLLS = \{([^}]+)\}")
-    ps1 = _read("install.ps1", r"^\$OldUE4SSDll = @\{([^}]+)\}")
-    pair = r'"([0-9a-f]{64})"\s*[:=]\s*"(v[^"]+)"'
-    assert re.findall(pair, wizard) == re.findall(pair, ps1) != []
-
-
 def test_both_installers_treat_ue4ss_the_same() -> None:
     """無効にするサンプル MOD と、安全側に倒す設定が、2つのインストーラでそろっていること。"""
     samples = _read("install.ps1", r"^\$SampleMods = @\(([^)]+)\)")

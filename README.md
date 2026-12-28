@@ -95,7 +95,8 @@ LICENSE               ライセンス（MIT）
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] UE4SS を確認しています
     !!  UE4SS が入っていません。MOD の動作に必要です。
-    今すぐダウンロードして導入しますか？ (Y/n):
+    ダウンロード中...
+    OK  導入しました: ...\FSD\Binaries\Win64
 [4] MOD をコピーしています
     OK  ...\Mods\DRGTranslate
     OK  mods.txt に登録しました（DRGTranslate : 1）
@@ -140,12 +141,16 @@ exe と同じフォルダにある `settings.ini` を削除してから `DRGTran
 そのときは黒い窓の案内のとおり、ゲームを終了し、`settings.ini` を削除してから
 `DRGTranslate.exe` を起動し直してください。
 
-**UE4SS（MOD を動かしている外部ツール）は、自動では更新しません。** v0.8.4 以前の DRGTranslate で
-入れた UE4SS v3.0.1 のままでも、翻訳は今までどおり動きます。v4.0.0 にしたいときは、ゲームを終了し、
-`settings.ini` を削除してから `DRGTranslate.exe` を起動し直し、`[3]` の「更新しますか？」に `y` と
-答えてください。入れ替えるのは `UE4SS.dll` と `dwmapi.dll` だけで、ほかの MOD はそのまま残ります。
-元に戻すときは、新しいほうの2つを消し、`UE4SS.dll.bak` と `dwmapi.dll.bak` の名前から `.bak` を
-取ってください。
+**UE4SS（MOD を動かしている外部ツール）も、v4.0.0 より古ければ自動で更新します。** v0.8.4 以前の
+DRGTranslate が入れた v3.0.1 がこれに当たります。`DRGTranslate.exe` を起動すると、公式リリースから
+取得して入れ替え、黒い窓に「UE4SS を v4.0.0 に更新しました」と出ます。ゲームを起動中なら、次に起動した
+ときから使われます。入れ替えるのは `UE4SS.dll` と `dwmapi.dll` だけで（前のものは `.bak` を付けて
+残します）、ほかの MOD や設定はそのままです。
+
+ただし、ほかの MOD が v4.0.0 に対応していないと、ゲームが落ちたり、その MOD が動かなくなったり
+することがあります（C++ で作られた MOD は、UE4SS の版に合わせた作り直しが必要です）。その MOD の
+新しい版を入れてください。どうしても v3.0.1 に戻すときは、ゲームを終了して2つの `.bak` を元の名前に
+戻し、DRGTranslate も v0.8.4 を使ってください（新しい DRGTranslate は、起動するたびに更新します）。
 
 > **ウイルス対策ソフトの警告について**
 >
@@ -502,7 +507,8 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
   答え直すと直ります。
   それでも落ちる場合は `mods.txt` の `DRGTranslate : 1` を `: 0` にして起動し、
   MOD 本体が原因かどうかを切り分けてください。
-  UE4SS を更新してから落ちるようになった場合は、[前の版に戻して](#新しい版にするとき)ください。
+  UE4SS が更新されてから落ちるようになった場合は、ほかの MOD が v4.0.0 に対応しているか
+  確かめてください（[新しい版にするとき](#新しい版にするとき)）。
 
   なお v0.2.2 には、起動直後に落ちる不具合がありました。v0.2.3 で解消しています。
 
@@ -582,7 +588,7 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
 
 | | ライセンス | 扱い |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **同梱していません**。初めて起動したときに公式リリースから取得します |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **同梱していません**。入っていないときと古いときに、公式リリースから取得します |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 未設定 | コードは取り込んでいません。下記参照 |
 | DeepL / Anthropic / OpenAI | 各社の利用規約 | APIキーは利用者が用意します。各社の規約は利用者の責任で遵守してください |
 

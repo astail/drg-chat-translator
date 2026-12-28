@@ -89,7 +89,7 @@ warn(t("w.failed", err=exc))                   # {name} は kwargs で埋める
 | | |
 |---|---|
 | Deep Rock Galactic | Steam 版（Windows） |
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) | v4.0.0（インストーラで自動導入できます）。v3.0.1 でも動きます |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) | v4.0.0（インストーラが自動で入れます。古ければ更新します） |
 | Python | 3.10 以降を推奨（`openai` が 3.10+ を要求。`deepl` / `claude` なら 3.9 でも可） |
 | 翻訳APIのキー | **必須**。DeepL / Claude / OpenAI のいずれか |
 
@@ -121,14 +121,7 @@ py -3 -m pip install openai        # provider を openai にする場合
 PowerShell をリポジトリのフォルダで開いて実行してください。
 
 ```powershell
-# UE4SS も一緒に入れる場合
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallUE4SS
-
-# UE4SS を既に入れている場合
 powershell -ExecutionPolicy Bypass -File .\install.ps1
-
-# 以前の DRGTranslate が入れた UE4SS v3.0.1 を、v4.0.0 に更新する場合
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -UpdateUE4SS
 
 # ゲームの場所を自動検出できないとき
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrary\steamapps\common\Deep Rock Galactic"
@@ -137,8 +130,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrar
 インストーラは次のことをします。
 
 1. Steam のライブラリから Deep Rock Galactic を探す
-2. UE4SS の有無を確認（`-InstallUE4SS` なら GitHub から取得して `FSD\Binaries\Win64` へ展開。
-   `-UpdateUE4SS` なら古い版を入れ替える。[UE4SS の版と置き場所](INTERNALS.md#ue4ss-の版と置き場所)）
+2. UE4SS が無ければ GitHub から取得して `FSD\Binaries\Win64` へ展開し、古ければ入れ替える
+   （[UE4SS の版と置き場所](INTERNALS.md#ue4ss-の版と置き場所)）
 3. `mod\DRGTranslate` を UE4SS の `Mods` 配下へコピーし、`mods.txt` に登録
 4. `settings.ini` を用意し、通信用フォルダ `%APPDATA%\DRGTranslate` を作成
 
@@ -355,9 +348,9 @@ git push origin v0.5.5
 UE4SS のバージョンと zip の SHA-256 も同じテストで照合します。上げるときは
 `bridge/setup_wizard.py` の `UE4SS_VERSION` / `UE4SS_SHA256` と `install.ps1` の `$UE4SSVersion` / `$KnownUE4SSSha256` を
 両方そろえてください（片方だけ上げると、exe で入れた人と `install.ps1` で
-入れた人に別の版の UE4SS が入ります）。それまで入れていた版の `UE4SS.dll` の SHA-256 を
-`UE4SS_OLD_DLLS` と `$OldUE4SSDll` に足すと、その版を入れている人に更新を案内できます。
-UE4SS は Dependabot の対象にならないので、新しい版が出たことは
+入れた人に別の版の UE4SS が入ります）。上げた版を出すと、古い UE4SS を入れている人も、次に
+DRGTranslate を起動したときに自動でその版になります。ほかの MOD が動かなくなることもあるので、
+実機で確かめてから出してください。UE4SS は Dependabot の対象にならないので、新しい版が出たことは
 [リリースページ](https://github.com/UE4SS-RE/RE-UE4SS/releases)を見て確かめてください。
 
 公開前に中身を確認したいときは、Actions から `release` を手動実行すると
