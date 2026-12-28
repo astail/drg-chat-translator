@@ -47,11 +47,17 @@ jobs:
           if [ "$current" = "$latest" ]; then
             exit 0
           fi
+          # 旧系列の修正版が後から出たときなどに、下げる Issue を立てない
+          if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n1)" = "$current" ]; then
+            echo "::warning::最新の正式版 $latest は、現在の $current より古い版です"
+            exit 0
+          fi
 
-          # 閉じたものも含め、同じ版の Issue があれば立てない（毎週同じ Issue を増やさない）
+          # 閉じたものも含め、同じ版に上げる Issue があれば立てない（毎週同じ Issue を増やさない）。
+          # 不具合報告などを取り違えないよう、下の gh issue create が付ける題名の形で探す
           gh issue list --state all --limit 1000 --json number,title > issues.json
           existing=$(jq -r --arg v "$latest" \
-            '[.[] | select((.title | contains("UE4SS")) and (.title | split(" ") | index($v)))][0].number // empty' \
+            '[.[] | select((.title | startswith("UE4SS を ")) and (.title | endswith(" から \($v) に上げる")))][0].number // empty' \
             issues.json)
           if [ -n "$existing" ]; then
             echo "$latest の Issue はすでにあります: #$existing"
