@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 import time
 
+import pytest
+
 from drg_bridge import Ipc
 
 
@@ -37,6 +39,15 @@ def test_start_works_while_the_mod_keeps_the_files_open(tmp_path) -> None:
         game_alive.write(f"0.8.4 {int(time.time())}\n".encode())
         assert ipc.read_lines() == [["HELLO", "0.8.4"]]
         assert ipc.game_alive()
+    ipc.cleanup()
+
+
+@pytest.mark.parametrize("age, alive", [(1, True), (45, True), (90, False)])
+def test_loading_is_not_taken_as_a_lost_game(tmp_path, age, alive) -> None:
+    """UE4SS v4 では、ゲームの読み込み中は game.alive が更新されない。切れたと早合点しないこと。"""
+    ipc = Ipc(str(tmp_path))
+    (tmp_path / "game.alive").write_text(f"0.8.4 {int(time.time()) - age}\n", encoding="utf-8")
+    assert ipc.game_alive() is alive
     ipc.cleanup()
 
 

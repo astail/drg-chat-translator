@@ -484,6 +484,11 @@ def _try_lock(f) -> bool:
     return True
 
 
+# MOD の生存通知がこの秒数途絶えたら、ゲームとの接続が切れたとみなす。UE4SS v4 では通知もゲーム
+# スレッドで書くので、ゲームの読み込み中は止まる。遅い PC でも切れたと間違えないように長くとる
+GAME_TIMEOUT_SEC = 60.0
+
+
 class Ipc:
     def __init__(self, directory: str):
         self.dir = directory
@@ -585,7 +590,7 @@ class Ipc:
         if not m:
             return False
         age = time.time() - int(m.group(1))
-        return -5.0 <= age <= 20.0
+        return -5.0 <= age <= GAME_TIMEOUT_SEC
 
     def cleanup(self) -> None:
         # MOD が開いたままにしていると、Windows では bridge.alive を消せない。時刻を 0 に
@@ -989,7 +994,7 @@ class Bridge:
                     self.cache.maybe_save()
                     alive = (
                         self.ipc.game_alive()
-                        or (now - self.last_game_msg) <= 20.0
+                        or (now - self.last_game_msg) <= GAME_TIMEOUT_SEC
                     )
                     if alive and not self.game_connected:
                         self.game_connected = True
