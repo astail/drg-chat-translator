@@ -10,6 +10,7 @@
 - win64        … empty_game の FSD/Binaries/Win64
 - make_ue4ss_zip … 偽物の UE4SS の zip を作る（既定は v4 の配布 zip と同じ配置）。fake_dll は中の DLL
 - serve_ue4ss  … UE4SS のダウンロードを、その zip に差し替える
+- system32     … この PC の System32 の代わりの、空のフォルダ（Linux でも Windows のつもりで動く）
 - install_ps1  … install.ps1 を Windows PowerShell で動かす
 - isolated     … main() を走らせても、環境変数・表示言語・ログの設定をほかのテストに残さない
 """
@@ -106,6 +107,18 @@ def serve_ue4ss(make_ue4ss_zip, monkeypatch):
         return urls
 
     return serve
+
+
+# Steam がゲームと一緒に入れる Visual C++ ランタイム。UE4SS v4 には古すぎる
+OLD_RUNTIME = fake_dll("runtime", 14, 28, 29334)
+
+
+@pytest.fixture
+def system32(tmp_path, monkeypatch) -> Path:
+    folder = tmp_path / "Windows" / "System32"
+    folder.mkdir(parents=True)
+    monkeypatch.setenv("SystemRoot", str(folder.parent))
+    return folder
 
 
 @pytest.fixture

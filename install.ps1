@@ -45,6 +45,11 @@ $KnownUE4SSSha256 = @{
     "v4.0.0" = "251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45"
     "v3.0.1" = "4b47d4bceddd2f561a4e395bfa00924ccfc945af576a2d0c613e6537846c57ec"
 }
+# UE4SS v4 の UE4SS.dll を読み込める、いちばん古い Visual C++ ランタイム。Steam がゲームと一緒に
+# 入れるのは 14.28 で、これでは足りない。bridge/setup_wizard.py の RUNTIME_VERSION などと一緒に更新する
+$RuntimeVersion = "14.29"
+$RuntimeDll = "msvcp140_atomic_wait.dll"
+$RuntimeUrl = "https://aka.ms/vc14/vc_redist.x64.exe"
 # UE4SS の zip の中で、利用者が書き換えるファイル。入れ直すときも、すでにあれば残す。
 # bridge/setup_wizard.py の UE4SS_USER_FILES と一緒に更新する
 $UE4SSUserFiles = @("ue4ss\UE4SS-settings.ini", "ue4ss\Mods\mods.txt")
@@ -152,6 +157,20 @@ function Test-UE4SSOutdated {
     return $installed -lt ($UE4SSVersion.TrimStart("v") -as [version])
 }
 
+# この PC の Visual C++ ランタイムでは、$UE4SSVersion の UE4SS.dll を読み込めないか。
+# ウィザードの runtime_outdated と同じ
+function Test-RuntimeOutdated {
+    if ($UE4SSVersion -like "v3.*") { return $false }  # v3 は 14.28 でも動く
+    foreach ($dir in @($Win64, "$env:SystemRoot\Sysnative", "$env:SystemRoot\System32")) {
+        $dll = Join-Path $dir $RuntimeDll
+        if (Test-Path $dll) {
+            $v = (Get-Item $dll).VersionInfo
+            return [version]"$($v.FileMajorPart).$($v.FileMinorPart)" -lt [version]$RuntimeVersion
+        }
+    }
+    return $true
+}
+
 # UE4SS.dll の入れ替えが途中で止まっていたら（.new が残っていたら）、前のものに戻す。
 # ウィザードの undo_ue4ss_update と同じ
 function Undo-UE4SSUpdate {
@@ -229,10 +248,18 @@ function Get-OtherMods($dir) {
 
 $updated = $false
 $tmp = Join-Path $env:TEMP "UE4SS_$UE4SSVersion"
+$RuntimeProblem = $null
+if (Test-RuntimeOutdated) {
+    $RuntimeProblem = "この PC の Visual C++ ランタイムが古く、UE4SS $UE4SSVersion を読み込めません。" +
+                      "Microsoft の $RuntimeUrl を入れてから、もう一度実行してください"
+}
 Undo-UE4SSUpdate
 $UE4SSDir = Get-UE4SSDir
-if (-not $UE4SSDir) {
+# dwmapi.dll.new があれば、前に入れている途中で止まっている
+if (-not $UE4SSDir -or (Test-Path (Join-Path $Win64 "dwmapi.dll.new"))) {
     Warn "UE4SS が入っていません。MOD の動作に必要なので入れます"
+    if ($RuntimeProblem) { Die $RuntimeProblem }  # 入れると、ゲームが起動しなくなる
+    $dlls = @("ue4ss\UE4SS.dll", "dwmapi.dll")
     try {
         Expand-UE4SS $tmp
         foreach ($rel in $UE4SSUserFiles) {
@@ -240,22 +267,23 @@ if (-not $UE4SSDir) {
             if ((Test-Path (Join-Path $Win64 $rel)) -and (Test-Path $fresh)) { Remove-Item $fresh -Force }
         }
         # v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。途中で失敗しても
-        # ゲームが起動できるように、最後に置く。UE4SS.dll はその直前。ウィザードの extract_ue4ss と同じ
-        $rel = "ue4ss\UE4SS.dll"
-        if (-not (Test-Path (Join-Path $tmp $rel))) { $rel = "UE4SS.dll" }  # v3 の zip
-        $held = Join-Path $tmp "UE4SS.dll.held"
-        Move-Item (Join-Path $tmp $rel) $held
-        Get-ChildItem $tmp | Where-Object { @("dwmapi.dll", "UE4SS.dll.held") -notcontains $_.Name } |
-            Copy-Item -Destination $Win64 -Recurse -Force
-        Copy-Item $held (Join-Path $Win64 $rel) -Force
-        # ウイルス対策ソフトがすぐに隔離することがある
-        if (-not (Get-UE4SSDir)) { throw "UE4SS.dll を置けませんでした" }
-        Copy-Item (Join-Path $tmp "dwmapi.dll") $Win64 -Force
+        # ゲームが起動できるように、最後に置く。UE4SS.dll はその直前。2つとも .new に書き終えてから、
+        # 名前を変えて置く。ウィザードの extract_ue4ss と同じ
+        if (-not (Test-Path (Join-Path $tmp $dlls[0]))) { $dlls[0] = "UE4SS.dll" }  # v3 の zip
+        foreach ($rel in $dlls) { Move-Item (Join-Path $tmp $rel) (Join-Path $tmp "$rel.new") }
+        Get-ChildItem $tmp | Copy-Item -Destination $Win64 -Recurse -Force
+        foreach ($rel in $dlls) {
+            $dll = Join-Path $Win64 $rel
+            Move-Item "$dll.new" $dll -Force
+            # ウイルス対策ソフトがすぐに隔離することがある
+            if (-not (Test-Path $dll)) { throw "$rel を置けませんでした" }
+        }
     } catch {
         $reason = $_.Exception.Message
         # UE4SS.dll を残すと、次は導入済みとみなされ、dwmapi.dll が無いままになる
-        $dir = Get-UE4SSDir
-        if ($dir) { Remove-Item (Join-Path $dir "UE4SS.dll") -Force -ErrorAction SilentlyContinue }
+        foreach ($rel in @($dlls[0], "$($dlls[0]).new", "dwmapi.dll.new")) {
+            Remove-Item (Join-Path $Win64 $rel) -Force -ErrorAction SilentlyContinue
+        }
         Warn "UE4SS を入れられませんでした: $reason"
         Write-Host ""
         Write-Host "  https://github.com/UE4SS-RE/RE-UE4SS/releases から UE4SS_$UE4SSVersion.zip を"
@@ -279,6 +307,7 @@ if (-not $UE4SSDir) {
     # 今のまま続ける。理由も含めて、ウィザードの replace_ue4ss_dll と同じ
     $dll = Join-Path $UE4SSDir "UE4SS.dll"
     try {
+        if ($RuntimeProblem) { throw $RuntimeProblem }
         Expand-UE4SS $tmp
         Copy-Item (Join-Path $tmp "ue4ss\UE4SS.dll") "$dll.new" -Force
         Move-Item $dll "$dll.bak" -Force
@@ -294,6 +323,8 @@ if (-not $UE4SSDir) {
     } finally {
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     }
+} elseif ($RuntimeProblem) {
+    Warn $RuntimeProblem
 }
 
 $ModsDir = Find-UE4SSItem "Mods"

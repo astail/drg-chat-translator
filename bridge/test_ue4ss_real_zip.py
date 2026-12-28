@@ -10,22 +10,35 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import urllib.request
 import zipfile
 from pathlib import Path
 
+import pefile
 import pytest
 
 import setup_wizard
-from setup_wizard import MOD_NAME, UE4SS_VERSION, install_mod, install_ue4ss
+from setup_wizard import MOD_NAME, RUNTIME_DLL, UE4SS_VERSION, install_mod, install_ue4ss
 
 pytestmark = pytest.mark.skipif(os.environ.get("UE4SS_TEST_DOWNLOAD") != "1",
                                 reason="UE4SS_TEST_DOWNLOAD=1 を付けたときだけ走る")
 
 ROOT = Path(__file__).resolve().parent.parent
 MOD_SOURCE = str(ROOT / "mod" / MOD_NAME)
+# RUNTIME_VERSION の Visual C++ ランタイムを、そのまま包んだもの。関数の一覧を読むだけで、動かさない
+RUNTIME_WHEEL = ("https://files.pythonhosted.org/packages/bf/da/59551ebe69a48da9365e0881d1b874f1fdcf8d9be2"
+                 "fcc0ebd17686cbf856/msvc_runtime-14.29.30036-pp37-pypy37_pp73-win_amd64.whl")
+RUNTIME_WHEEL_SHA256 = "50a3aea0b1f87f6e111b9f77b945fe96aa92b6fd924b69a0c50c2ba9e2554cd1"
+
+
+def pe_table(data: bytes, name: str):
+    """DLL の IMPORT（使う関数）か EXPORT（持っている関数）の表。"""
+    pe = pefile.PE(data=data, fast_load=True)
+    pe.parse_data_directories([pefile.DIRECTORY_ENTRY[f"IMAGE_DIRECTORY_ENTRY_{name}"]])
+    return getattr(pe, f"DIRECTORY_ENTRY_{name}")
 
 
 def settings_of(path: Path) -> dict[str, str]:
@@ -56,6 +69,32 @@ def check_install_ps1(tmp_path, install_ps1, before: dict[str, bytes], win64: Pa
     code, output = install_ps1(game)
     assert code == 0, output
     assert tree(other) == tree(win64)
+
+
+def test_loads_with_the_oldest_supported_runtime(empty_game, win64) -> None:
+    """RUNTIME_VERSION の Visual C++ ランタイムに、UE4SS が使う関数がすべてあること。
+
+    1つでも無いと UE4SS.dll を読み込めず、新しく入れた人はゲームが起動しなくなる。CI の Windows には
+    新しいランタイムが入っているので、動かしてみるだけでは気づけない。
+    """
+    with urllib.request.urlopen(RUNTIME_WHEEL, timeout=60) as resp:
+        wheel = resp.read()
+    assert hashlib.sha256(wheel).hexdigest() == RUNTIME_WHEEL_SHA256
+    with zipfile.ZipFile(io.BytesIO(wheel)) as z:
+        runtime = {Path(name).name: z.read(name) for name in z.namelist() if name.endswith(".dll")}
+    (win64 / RUNTIME_DLL).write_bytes(runtime[RUNTIME_DLL])
+    assert setup_wizard.dll_version(str(win64 / RUNTIME_DLL))[:2] == setup_wizard.RUNTIME_VERSION
+    assert setup_wizard.runtime_outdated(empty_game) is False
+
+    missing = []
+    with zipfile.ZipFile(io.BytesIO(setup_wizard.download_ue4ss())) as z:
+        for used_by in ("ue4ss/UE4SS.dll", "dwmapi.dll"):
+            for used in pe_table(z.read(used_by), "IMPORT"):
+                dll = used.dll.decode().lower()
+                if dll.startswith(("msvcp", "vcruntime", "concrt")):
+                    exports = {s.name for s in pe_table(runtime[dll], "EXPORT").symbols}
+                    missing += [(used_by, dll, f.name) for f in used.imports if f.name not in exports]
+    assert missing == []
 
 
 def test_fresh_install(tmp_path, empty_game, win64, install_ps1) -> None:

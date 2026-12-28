@@ -14,12 +14,14 @@ import os
 import pytest
 
 import drg_bridge
+import i18n
 import setup_wizard
-from conftest import UE4SS_V4_FILES, fake_dll
-from setup_wizard import install_ue4ss, ue4ss_outdated
+from conftest import OLD_RUNTIME, UE4SS_V4_FILES, fake_dll
+from setup_wizard import RUNTIME_DLL, RUNTIME_URL, install_ue4ss, runtime_outdated, ue4ss_outdated
 
 V3 = b"v3 UE4SS"  # v3.0.1 以前の DLL には、版の情報が入っていない
 V4 = UE4SS_V4_FILES["ue4ss/UE4SS.dll"]
+V4_RUNTIME = fake_dll("runtime", 14, 29, 30036)  # v4 を読み込める、いちばん古いもの
 OLD_FILES = {
     "UE4SS.dll": V3,
     "dwmapi.dll": b"v3 dwmapi",
@@ -127,6 +129,31 @@ def test_next_version_updates_v4_users_once(empty_game, win64, monkeypatch, vers
     assert ue4ss_outdated(empty_game) is False
 
 
+@pytest.mark.parametrize("dll, outdated", [
+    pytest.param(None, True, id="無い"),
+    pytest.param(OLD_RUNTIME, True, id="14.28"),
+    pytest.param(b"", True, id="空のファイル"),
+    pytest.param(fake_dll("runtime", 14, 29, 30036), False, id="14.29"),
+    pytest.param(fake_dll("runtime", 14, 51, 36231), False, id="14.51"),
+    pytest.param(fake_dll("runtime", 15, 0, 0), False, id="15.0"),
+])
+def test_old_runtimes_cannot_load_ue4ss(empty_game, system32, dll, outdated) -> None:
+    if dll is not None:
+        put(system32, {RUNTIME_DLL: dll})
+    assert runtime_outdated(empty_game) is outdated
+
+
+@pytest.mark.parametrize("first, second", [
+    ("game/Win64", "Windows/System32"),  # ゲームは、exe と同じフォルダにある DLL を先に使う
+    ("Windows/Sysnative", "Windows/System32"),  # 32 ビットの Python では、System32 が別のものになる
+])
+def test_runtime_that_the_game_uses(tmp_path, system32, monkeypatch, first, second) -> None:
+    monkeypatch.setattr(setup_wizard, "win64_dir", lambda game: str(tmp_path / "game/Win64"))
+    for used, other, outdated in [(OLD_RUNTIME, V4_RUNTIME, True), (V4_RUNTIME, OLD_RUNTIME, False)]:
+        put(tmp_path, {f"{first}/{RUNTIME_DLL}": used, f"{second}/{RUNTIME_DLL}": other})
+        assert runtime_outdated("game") is outdated
+
+
 def test_newer_version_is_left_alone(old, serve_ue4ss, update) -> None:
     put(old, {"UE4SS.dll": fake_dll("新しい版", 4, 1, 0)})
     before, urls = tree(old), serve_ue4ss()
@@ -186,6 +213,36 @@ def test_no_network_keeps_the_old_version_and_retries_next_time(old, serve_ue4ss
     serve_ue4ss()
     update()
     assert tree(old) == UPDATED
+
+
+def still_works() -> str:
+    """更新できなくても、前の版のままで翻訳は動くと伝える部分。"""
+    return i18n.t("w.ue4ss.update_failed", new="", err="|").split("|")[1]
+
+
+def test_old_runtime_keeps_the_old_version_until_it_is_updated(old, system32, serve_ue4ss,
+                                                               update) -> None:
+    """読み込めない版に入れ替えると、MOD が黙って動かなくなる。入れるものを知らせ、入れたら更新すること。"""
+    put(system32, {RUNTIME_DLL: OLD_RUNTIME})
+    urls = serve_ue4ss()
+    said = update()
+    assert RUNTIME_URL in said and still_works() in said
+    assert tree(old) == OLD_FILES
+    assert urls == []
+
+    put(system32, {RUNTIME_DLL: V4_RUNTIME})
+    assert RUNTIME_URL not in update()
+    assert tree(old) == UPDATED
+
+
+def test_tells_why_an_installed_v4_cannot_be_loaded(win64, system32, serve_ue4ss, update) -> None:
+    """ゲームのフォルダごと別の PC に移した人など。ゲームが起動しないので、理由が分かるように。"""
+    put(win64, {**DEV_FILES, "ue4ss/UE4SS.dll": V4})
+    before, urls = tree(win64), serve_ue4ss()
+    said = update()
+    assert RUNTIME_URL in said and still_works() not in said
+    assert tree(win64) == before
+    assert urls == []
 
 
 @pytest.mark.parametrize("fails_at", [1, 2])
@@ -286,6 +343,18 @@ def test_startup_does_nothing_without_the_mod(empty_game, old, serve_ue4ss, monk
     before, urls = tree(old), serve_ue4ss()
     monkeypatch.setattr(setup_wizard, "find_game", lambda: empty_game)
     drg_bridge.update_ue4ss()
+    assert tree(old) == before
+    assert urls == []
+
+
+def test_startup_tells_when_the_dll_is_gone(empty_game, old, serve_ue4ss, monkeypatch,
+                                            caplog) -> None:
+    """ウイルス対策ソフトに消されたとき。黙っていると、MOD が動かない理由が分からない。"""
+    (old / "UE4SS.dll").unlink()
+    before, urls = tree(old), serve_ue4ss()
+    monkeypatch.setattr(setup_wizard, "find_game", lambda: empty_game)
+    drg_bridge.update_ue4ss()
+    assert [r.getMessage() for r in caplog.records] == [i18n.t("w.ue4ss.gone")]
     assert tree(old) == before
     assert urls == []
 

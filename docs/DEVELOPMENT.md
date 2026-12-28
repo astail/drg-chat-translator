@@ -90,6 +90,7 @@ warn(t("w.failed", err=exc))                   # {name} は kwargs で埋める
 |---|---|
 | Deep Rock Galactic | Steam 版（Windows） |
 | [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) | v4.0.0（インストーラが自動で入れます。古ければ更新します） |
+| Visual C++ ランタイム（x64） | 14.29 以上。古ければ[最新のもの](https://aka.ms/vc14/vc_redist.x64.exe)を入れてください（UE4SS v4.0.0 が使います） |
 | Python | 3.10 以降を推奨（`openai` が 3.10+ を要求。`deepl` / `claude` なら 3.9 でも可） |
 | 翻訳APIのキー | **必須**。DeepL / Claude / OpenAI のいずれか |
 
@@ -242,6 +243,8 @@ py -3 -m ruff check bridge
 ウィザードと同じ結果になるかを見るもので、Windows でだけ走ります。`test_ue4ss_real_zip.py` は
 本物の UE4SS を GitHub から取ってきて導入と更新を確かめるもので、環境変数
 `UE4SS_TEST_DOWNLOAD=1` を付けたときだけ走ります（CI の Windows では両方とも走ります）。
+UE4SS が使う関数が、対応している中でいちばん古い Visual C++ ランタイムにそろっているかも、
+本物のランタイム（PyPI の `msvc-runtime`）の関数の一覧と突き合わせて確かめます。
 
 **bridge の通し確認**
 
@@ -351,6 +354,11 @@ UE4SS のバージョンと zip の SHA-256 も同じテストで照合します
 入れた人に別の版の UE4SS が入ります）。上げた版を出すと、古い UE4SS を入れている人も、次に
 DRGTranslate を起動したときに自動でその版になります。ほかの MOD が動かなくなることもあるので、
 実機で確かめてから出してください。
+
+新しい版は、もっと新しい Visual C++ ランタイムを必要とすることがあります。足りない PC に入れると
+ゲームが起動しなくなるので、`test_ue4ss_real_zip.py` がランタイムの関数が足りないと言って落ちたら、
+`setup_wizard.py` の `RUNTIME_VERSION` と `install.ps1` の `$RuntimeVersion` を上げ、テストの
+`RUNTIME_WHEEL` もその版のものに替えてください。
 
 UE4SS は Dependabot の対象にならないので、代わりに `ue4ss-update-check` ワークフローが週1回調べ、
 新しい正式版が出ていれば「UE4SS を … から … に上げる」という Issue を立てます。同じ版の Issue が

@@ -79,8 +79,9 @@ README.txt            a short guide
 LICENSE               the MIT license
 ```
 
-**Just double-click `DRGTranslate.exe`.** There is nothing else to install. The only
-thing you need to bring is an API key for a translation service
+**Just double-click `DRGTranslate.exe`.** There is normally nothing else to install (if the
+Visual C++ runtime on your PC is too old, you are asked to update it). The only thing you
+need to bring is an API key for a translation service
 ([Before you start](#before-you-start-get-an-api-key)).
 
 The first time it runs, it walks you through the following. **It asks for your language
@@ -153,7 +154,9 @@ v4.0.0.** That means v3.0.1, which DRGTranslate v0.8.4 and earlier installed. Wh
 `DRGTranslate.exe`, it downloads the official release, replaces the old version and says
 "Updated UE4SS to v4.0.0" in the console window. If the game is running, the new version is
 used from the next launch. Only `UE4SS.dll` is replaced (the old one is kept as
-`UE4SS.dll.bak`); your other mods and settings stay as they are.
+`UE4SS.dll.bak`); your other mods and settings stay as they are. If the Visual C++ runtime on
+your PC is too old, UE4SS cannot be updated: follow the message in the console window to
+install a newer one (the old UE4SS keeps working until then).
 
 If one of your other mods does not support v4.0.0, though, the game may crash or that mod may
 stop working (mods written in C++ have to be rebuilt for each UE4SS version). Install a newer
@@ -555,11 +558,20 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
   to `1` in `Win64\ue4ss\UE4SS-settings.ini` if you want to see it.
 
 **The game does not start and says `Failed to load UE4SS.dll`**
-: `UE4SS.dll` is gone, for example because your antivirus quarantined it. If it was
-  quarantined, restore it and add an exclusion. Otherwise delete `settings.ini`, start
-  `DRGTranslate.exe` and answer the same questions as the first time again; it will be
-  installed again. To play without the mod in the meantime, rename
-  `FSD\Binaries\Win64\dwmapi.dll` to `dwmapi.dll.off`.
+: If `UE4SS.dll` is there, the Visual C++ runtime on your PC is too old to load it (see the next
+  item).
+
+  If `UE4SS.dll` is gone, your antivirus may have quarantined it. In that case, restore it and
+  add an exclusion. Otherwise delete `settings.ini`, start `DRGTranslate.exe` and answer the same
+  questions as the first time again; it will be installed again.
+
+  To play without the mod in the meantime, rename `FSD\Binaries\Win64\dwmapi.dll` to
+  `dwmapi.dll.off`.
+
+**It says "The Visual C++ runtime on this PC is too old to load UE4SS v4.0.0"**
+: Install the [latest Visual C++ runtime (x64)](https://aka.ms/vc14/vc_redist.x64.exe) from
+  Microsoft, then start `DRGTranslate.exe` again. UE4SS v4.0.0 needs 14.29 or later, but the one
+  Steam installs with the game is 14.28.
 
 **The UE4SS log says `Lost the bridge`**
 : `DRGTranslate.exe` is not running. Start it before the game.

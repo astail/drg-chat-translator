@@ -9,15 +9,23 @@ v4 は Win64\\ue4ss の下に、v3 は Win64 の直下に、UE4SS.dll・設定�
 from __future__ import annotations
 
 import os
-import shutil
 import zipfile
 from pathlib import Path
 
 import pytest
 
 import setup_wizard
-from conftest import UE4SS_V4_FILES
-from setup_wizard import MOD_NAME, find_ue4ss_item, install_mod, install_ue4ss, mods_dir, ue4ss_dir
+from conftest import OLD_RUNTIME, UE4SS_V4_FILES
+from setup_wizard import (
+    MOD_NAME,
+    RUNTIME_DLL,
+    RUNTIME_URL,
+    find_ue4ss_item,
+    install_mod,
+    install_ue4ss,
+    mods_dir,
+    ue4ss_dir,
+)
 
 SETTINGS = "UE4SS-settings.ini"
 UNSAFE = "[Debug]\nGuiConsoleEnabled = 1\nEnableDumping = 1\n"
@@ -122,6 +130,19 @@ def test_fresh_install(empty_game, win64, mod_source, serve_ue4ss, capsys) -> No
     assert "!!" not in capsys.readouterr().out.split(setup_wizard.UE4SS_URL)[1]  # 注意は出ない
 
 
+def test_fresh_install_waits_for_the_runtime(empty_game, win64, system32, serve_ue4ss,
+                                             capsys) -> None:
+    """Visual C++ ランタイムが古いまま v4 を入れると、ゲームが起動しなくなる。何も置かず、理由を知らせること。"""
+    (system32 / RUNTIME_DLL).write_bytes(OLD_RUNTIME)
+    urls = serve_ue4ss()
+    assert install_ue4ss(empty_game) is False
+    said = capsys.readouterr().out
+    assert RUNTIME_URL in said
+    assert setup_wizard.UE4SS_URL not in said  # 手で入れる案内を出すと、起動しなくなる
+    assert [p.name for p in win64.iterdir()] == [setup_wizard.GAME_EXE]
+    assert urls == []
+
+
 def test_reinstall_keeps_what_the_user_edited(empty_game, win64, serve_ue4ss) -> None:
     """UE4SS.dll だけ無くなって入れ直すときに、ほかの MOD の登録と、変えた設定を消さないこと。"""
     put(win64, "ue4ss/Mods/mods.txt", text="BetterHud : 1\n")
@@ -133,8 +154,18 @@ def test_reinstall_keeps_what_the_user_edited(empty_game, win64, serve_ue4ss) ->
     assert (win64 / "ue4ss/UE4SS.dll").read_bytes() == UE4SS_V4_FILES["ue4ss/UE4SS.dll"]
 
 
+def dlls(win64: Path) -> dict[str, bytes]:
+    """置いてある DLL と、書きかけのもの（.new）。"""
+    return {p.relative_to(win64).as_posix(): p.read_bytes() for p in win64.rglob("*.dll*")}
+
+
+INSTALLED = {name: UE4SS_V4_FILES[name] for name in ("dwmapi.dll", "ue4ss/UE4SS.dll")}
+
+
 @pytest.mark.parametrize("module, name, stuck", [
-    (shutil, "copyfileobj", "UE4SS.dll"),  # 容量が足りない・ウイルス対策ソフトに止められた
+    (setup_wizard, "open", "UE4SS.dll.new"),  # 容量が足りない・ウイルス対策ソフトに止められた
+    (setup_wizard, "open", "dwmapi.dll.new"),
+    (os, "replace", "UE4SS.dll"),
     (os, "replace", "dwmapi.dll"),  # ゲームが読み込んでいる
 ])
 def test_failed_install_does_not_stop_the_game(empty_game, win64, serve_ue4ss, monkeypatch,
@@ -144,63 +175,82 @@ def test_failed_install_does_not_stop_the_game(empty_game, win64, serve_ue4ss, m
     v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。逆に UE4SS.dll だけ残すと、
     次は導入済みとみなされて、dwmapi.dll が無いままになる。
     """
-    real = getattr(module, name)
+    real = getattr(module, name, open)
 
-    def flaky(src, dst):
-        if os.path.basename(getattr(dst, "name", dst)) == stuck:
+    def flaky(*args, **kwargs):
+        if stuck in [os.path.basename(arg) for arg in args]:
             raise OSError("cannot write")
-        real(src, dst)
+        return real(*args, **kwargs)
 
     serve_ue4ss()
     with monkeypatch.context() as m:
-        m.setattr(module, name, flaky)
+        m.setattr(module, name, flaky, raising=False)
         assert install_ue4ss(empty_game) is False
-    assert list(win64.rglob("*.dll")) == []
+    assert dlls(win64) == {}
 
     assert install_ue4ss(empty_game) is True
-    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
+    assert dlls(win64) == INSTALLED
 
 
-def on_extract(monkeypatch, action) -> None:
-    """zip から1つ取り出すたびに action(取り出したファイルのパス) を呼ぶ。"""
-    real = zipfile.ZipFile._extract_member
+@pytest.mark.parametrize("gone", ["UE4SS.dll.new", "UE4SS.dll"])
+def test_quarantined_dll_does_not_stop_the_game(empty_game, win64, serve_ue4ss, monkeypatch,
+                                                gone) -> None:
+    """書いたばかりの UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
+    real = os.replace
 
-    def extract(self, *args):
-        path = real(self, *args)
-        action(Path(path))
-        return path
+    def replace(src, dst):
+        if os.path.basename(src) == gone:
+            os.remove(src)
+        real(src, dst)
+        if os.path.basename(dst) == gone:
+            os.remove(dst)
 
-    monkeypatch.setattr(zipfile.ZipFile, "_extract_member", extract)
-
-
-def test_quarantined_dll_does_not_stop_the_game(empty_game, win64, serve_ue4ss,
-                                                monkeypatch) -> None:
-    """展開した UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
     serve_ue4ss()
-    on_extract(monkeypatch, lambda path: path.unlink() if path.name == "UE4SS.dll" else None)
+    monkeypatch.setattr(os, "replace", replace)
     assert install_ue4ss(empty_game) is False
-    assert not (win64 / "dwmapi.dll").exists()
+    assert dlls(win64) == {}
 
 
-@pytest.mark.parametrize("last", [SETTINGS, "mods.txt"])
+@pytest.mark.parametrize("last", [SETTINGS, "mods.txt", "UE4SS.dll.new", "dwmapi.dll.new",
+                                  "UE4SS.dll"])
 def test_killed_fresh_install_is_finished_next_time(empty_game, win64, serve_ue4ss, monkeypatch,
                                                     last) -> None:
-    """展開の途中で窓を閉じられても（後片付けも走らない）、次で dwmapi.dll までそろうこと。"""
+    """途中で窓を閉じられても（後片付けも走らない）、次で dwmapi.dll までそろうこと。"""
     class Killed(BaseException):
         pass
 
-    def stop(path):
-        if not isinstance(path, Path) or path.name == last:
-            raise Killed
+    def killed(*args) -> None:
+        raise Killed
+
+    real_extract = zipfile.ZipFile._extract_member
+
+    def extract(self, *args):
+        path = real_extract(self, *args)
+        return killed() if os.path.basename(path) == last else path
+
+    def half_written(path, *args, **kwargs):
+        if os.path.basename(path) == last:
+            Path(path).write_bytes(b"half")
+            killed()
+        return open(path, *args, **kwargs)
+
+    real_replace = os.replace
+
+    def replace(src, dst):
+        real_replace(src, dst)
+        if os.path.basename(dst) == last:
+            killed()
 
     serve_ue4ss()
     with monkeypatch.context() as m:
-        on_extract(m, stop)
-        m.setattr(os, "remove", stop)
+        m.setattr(zipfile.ZipFile, "_extract_member", extract)
+        m.setattr(setup_wizard, "open", half_written, raising=False)
+        m.setattr(os, "replace", replace)
+        m.setattr(os, "remove", killed)
         with pytest.raises(Killed):
             install_ue4ss(empty_game)
     assert install_ue4ss(empty_game) is True
-    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
+    assert dlls(win64) == INSTALLED
 
 
 def test_fresh_install_tells_about_mods_that_are_no_longer_loaded(

@@ -19,6 +19,7 @@ import pytest
 
 import setup_wizard
 from conftest import UE4SS_V4_FILES
+from setup_wizard import RUNTIME_DLL, RUNTIME_URL
 
 if os.name != "nt":
     pytest.skip("install.ps1 は Windows PowerShell で動く", allow_module_level=True)
@@ -48,6 +49,9 @@ OLD = {
 }
 NEW = {f"ue4ss/{name}": content for name, content in OLD.items() if name != "dwmapi.dll"}
 NEW |= {"dwmapi.dll": b"v4 dwmapi", "ue4ss/UE4SS.dll": real_dll(4, 0, 0)}
+# ゲームは、exe と同じフォルダにある DLL を、System32 のものより先に使う
+OLD_RUNTIME = {RUNTIME_DLL: real_dll(14, 28, 29334)}  # Steam がゲームと一緒に入れるもの
+NEW_RUNTIME = {RUNTIME_DLL: real_dll(14, 29, 30036)}  # v4 を読み込める、いちばん古いもの
 
 
 def put(root: Path, files: dict[str, bytes]) -> None:
@@ -119,6 +123,9 @@ def without(files: dict[str, bytes], *names: str) -> dict[str, bytes]:
     pytest.param(NEW, [], V4_ZIP, True, False, id="already-new"),
     pytest.param({**OLD, **NEW}, [], V4_ZIP, True, False, id="already-new-both-layouts"),
     pytest.param({**OLD, "UE4SS.dll": real_dll(4, 1, 0)}, [], V4_ZIP, True, False, id="newer"),
+    pytest.param({**OLD, **OLD_RUNTIME}, [], V4_ZIP, True, False, id="old-runtime"),
+    pytest.param({**NEW, **OLD_RUNTIME}, [], V4_ZIP, True, False, id="already-new-old-runtime"),
+    pytest.param({**OLD, **NEW_RUNTIME}, [], V4_ZIP, True, True, id="lowest-runtime"),
 ])
 def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_ue4ss,
                                    before, args, zip_files, trusted, downloads) -> None:
@@ -135,6 +142,7 @@ def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_u
 
     assert tree(win64) == tree(wizard_win64)
     assert (setup_wizard.UE4SS_URL in output) is bool(urls) is downloads
+    assert (RUNTIME_URL in output) is (before.get(RUNTIME_DLL) == OLD_RUNTIME[RUNTIME_DLL])
     assert list((tmp_path / "temp").glob("UE4SS*")) == []  # ダウンロードしたものを残さない
 
 
@@ -167,6 +175,20 @@ def test_failed_fresh_install_changes_nothing(win64, install, before, trusted) -
     assert without(tree(win64), setup_wizard.GAME_EXE) == before
 
 
+@pytest.mark.parametrize("before, windows", [
+    pytest.param(OLD_RUNTIME, "$env:SystemRoot", id="too-old"),
+    pytest.param({}, "'C:\\nowhere'", id="not-installed"),
+])
+def test_fresh_install_waits_for_the_runtime(win64, install, before, windows) -> None:
+    """Visual C++ ランタイムが古いまま v4 を入れると、ゲームが起動しなくなる。何も置かず、理由を知らせること。"""
+    put(win64, before)
+    code, output = install(before=f"$env:SystemRoot = {windows}")
+    assert code == 1, output
+    assert RUNTIME_URL in output
+    assert "UE4SS_v4.0.0.zip" not in output  # 手で入れる案内を出すと、起動しなくなる
+    assert without(tree(win64), setup_wizard.GAME_EXE) == before
+
+
 def test_failed_fresh_install_is_not_taken_as_installed(empty_game, win64, install) -> None:
     """dwmapi.dll を置けなかったら、UE4SS.dll も残さないこと。"""
     put(win64, {"dwmapi.dll": PYTHON_DLL})
@@ -189,9 +211,6 @@ def test_failed_update_keeps_the_old_version(win64, install) -> None:
 
 
 CMDLET = "Microsoft.PowerShell.Management"
-# 本物の Copy-Item をそのまま呼ぶ（パイプで受け取ったものも渡す）
-COPY = (f"$from = @($input); if ($from.Count) {{ $from | {CMDLET}\\Copy-Item @args }} "
-        f"else {{ {CMDLET}\\Copy-Item @args }}")
 
 
 def test_quarantined_new_dll_rolls_back(win64, install) -> None:
@@ -206,30 +225,42 @@ def test_quarantined_new_dll_rolls_back(win64, install) -> None:
     assert not any(name.startswith("ue4ss/") for name in after)
 
 
+def dlls(win64: Path) -> dict[str, bytes]:
+    """置いてある DLL と、書きかけのもの（.new）。"""
+    return {name: content for name, content in tree(win64).items() if ".dll" in name}
+
+
 def test_quarantined_dll_does_not_stop_the_game(win64, install) -> None:
-    """展開した UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
+    """置いた UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
     code, output = install(before=(
-        f"function Copy-Item {{ {COPY}; "
-        "if ([string]$args[1] -like '*UE4SS.dll') { Remove-Item $args[1] -Force } }"))
+        f"function Move-Item {{ {CMDLET}\\Move-Item @args; "
+        "if ([string]$args[1] -like '*Win64*UE4SS.dll') { Remove-Item $args[1] -Force } }"))
     assert code == 1, output
-    assert "dwmapi.dll" not in tree(win64)
+    assert dlls(win64) == {}
 
 
-def test_killed_fresh_install_is_finished_next_time(win64, install) -> None:
-    """UE4SS.dll を置く前に窓を閉じられても、次で dwmapi.dll までそろうこと。"""
+@pytest.mark.parametrize("before_moving, left", [
+    ("UE4SS.dll", {"ue4ss/UE4SS.dll.new", "dwmapi.dll.new"}),
+    ("dwmapi.dll", {"ue4ss/UE4SS.dll", "dwmapi.dll.new"}),
+])
+def test_killed_fresh_install_is_finished_next_time(win64, install, before_moving, left) -> None:
+    """DLL を置く前に窓を閉じられても、次で dwmapi.dll までそろうこと。"""
     code, output = install(before=(
-        "function Copy-Item { if ([string]$args[1] -like '*UE4SS.dll') { exit 9 }; "
-        f"{COPY} }}"))
+        f"function Move-Item {{ if ([string]$args[1] -like '*Win64*{before_moving}') {{ exit 9 }}; "
+        f"{CMDLET}\\Move-Item @args }}"))
     assert code == 9, output
-    assert not (win64 / "ue4ss/UE4SS.dll").exists() and (win64 / "ue4ss/Mods").exists()
+    assert dlls(win64).keys() == left
     code, output = install()
     assert code == 0, output
-    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
+    assert dlls(win64) == {name: V4_ZIP[name] for name in ("dwmapi.dll", "ue4ss/UE4SS.dll")}
 
 
 def test_old_zip_next_to_files_of_the_new_layout(win64, install) -> None:
-    """-UE4SSVersion で v3 を選んだとき、v3 の zip に無いファイルが残っていても入ること。"""
-    put(win64, {"ue4ss/Mods/mods.txt": b"BetterHud : 1\n"})
+    """-UE4SSVersion で v3 を選んだとき、v3 の zip に無いファイルが残っていても入ること。
+
+    v3 は、v4 には古すぎる Visual C++ ランタイムでも動く。
+    """
+    put(win64, {"ue4ss/Mods/mods.txt": b"BetterHud : 1\n", **OLD_RUNTIME})
     zip_files = without(OLD, "Mods/BetterHud/Scripts/main.lua", "Mods/DRGTranslate/enabled.txt",
                         "Mods/DRGTranslate/Scripts/config.lua")
     code, output = install("-UE4SSVersion", "v3.0.0", files=zip_files)

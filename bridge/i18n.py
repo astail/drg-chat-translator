@@ -400,6 +400,38 @@ _M.update({
         "ru": "Другим модам ({names}) может понадобиться версия для UE4SS {new}. "
               "Если игра вылетает или мод перестал работать, установите более новую версию этого мода",
     },
+    "w.ue4ss.runtime": {
+        "ja": "この PC の Visual C++ ランタイムが古く、UE4SS {new} を読み込めません。"
+              "Microsoft の {url} を入れてから、DRGTranslate をもう一度起動してください",
+        "en": "The Visual C++ runtime on this PC is too old to load UE4SS {new}. "
+              "Install {url} from Microsoft, then start DRGTranslate again",
+        "ko": "이 PC 의 Visual C++ 런타임이 오래되어 UE4SS {new} 버전을 불러올 수 없습니다. "
+              "Microsoft 의 {url} 을 설치한 뒤 DRGTranslate 를 다시 실행하세요",
+        "zh": "这台电脑上的 Visual C++ 运行库太旧，无法加载 UE4SS {new}。"
+              "请先安装 Microsoft 的 {url} ，然后重新启动 DRGTranslate",
+        "zh-tw": "這台電腦上的 Visual C++ 執行階段程式庫太舊，無法載入 UE4SS {new}。"
+                 "請先安裝 Microsoft 的 {url} ，然後重新啟動 DRGTranslate",
+        "ru": "Библиотеки Visual C++ на этом ПК слишком старые для UE4SS {new}. "
+              "Установите {url} от Microsoft и снова запустите DRGTranslate",
+    },
+    "w.ue4ss.gone": {
+        "ja": "ゲームフォルダに UE4SS.dll がないので、MOD が動きません。ウイルス対策ソフトに隔離されて"
+              "いれば、元に戻して除外に加えてください。そうでなければ、ゲームを終了し、settings.ini を"
+              "削除してから DRGTranslate.exe を起動すると、入れ直します",
+        "en": "UE4SS.dll is missing from the game folder, so the mod cannot run. If your antivirus "
+              "quarantined it, restore it and add an exclusion. Otherwise close the game, delete "
+              "settings.ini and start DRGTranslate.exe again to reinstall it",
+        "ko": "게임 폴더에 UE4SS.dll 이 없어서 모드가 동작하지 않습니다. 백신 프로그램이 격리했다면 "
+              "복원하고 예외로 등록하세요. 그렇지 않다면 게임을 종료하고 settings.ini 를 지운 뒤 "
+              "DRGTranslate.exe 를 실행하면 다시 설치됩니다",
+        "zh": "游戏文件夹中没有 UE4SS.dll，MOD 无法运行。如果被杀毒软件隔离了，请恢复它并加入排除项。"
+              "否则请关闭游戏，删除 settings.ini 后启动 DRGTranslate.exe，就会重新安装",
+        "zh-tw": "遊戲資料夾中沒有 UE4SS.dll，MOD 無法運作。如果被防毒軟體隔離了，請還原它並加入"
+                 "排除項目。否則請關閉遊戲，刪除 settings.ini 後啟動 DRGTranslate.exe，就會重新安裝",
+        "ru": "В папке игры нет UE4SS.dll, поэтому мод не работает. Если файл в карантине антивируса, "
+              "восстановите его и добавьте в исключения. Иначе закройте игру, удалите settings.ini "
+              "и запустите DRGTranslate.exe — файл установится заново",
+    },
     "w.ue4ss.read_failed": {
         "ja": "UE4SS-settings.ini を読めませんでした: {err}",
         "en": "Could not read UE4SS-settings.ini: {err}",

@@ -70,8 +70,8 @@ README.txt            简单的指引
 LICENSE               许可证（MIT）
 ```
 
-**只需双击 `DRGTranslate.exe`。** 没有别的东西需要安装。你要准备的只有**翻译服务的 API
-密钥**（[开始之前](#开始之前准备翻译服务的-api-密钥)）。
+**只需双击 `DRGTranslate.exe`。** 一般没有别的东西需要安装（如果电脑上的 Visual C++ 运行库太旧，
+会提示你更新）。你要准备的只有**翻译服务的 API 密钥**（[开始之前](#开始之前准备翻译服务的-api-密钥)）。
 
 首次启动时会按下面的顺序引导。**先问语言，之后的说明都用你选的语言显示。**
 
@@ -137,7 +137,8 @@ MOD 从 0.8.1 更新到 0.8.2"的消息）。旧的 MOD 保留在 `Mods\DRGTrans
 **UE4SS（让 MOD 运行的外部工具）如果比 v4.0.0 旧，也会自动更新。** v0.8.4 或更早版本的 DRGTranslate
 装入的 v3.0.1 就属于这种情况。启动 `DRGTranslate.exe` 后，它会从官方发布页下载并替换，黑色窗口中会显示
 "已把 UE4SS 更新到 v4.0.0"。如果游戏正在运行，下次启动时生效。被替换的只有 `UE4SS.dll`
-（旧文件保留为 `UE4SS.dll.bak`），其他 MOD 和设置保持不变。
+（旧文件保留为 `UE4SS.dll.bak`），其他 MOD 和设置保持不变。如果电脑上的 Visual C++ 运行库太旧，就无法更新，
+请按黑色窗口中的提示安装新版（在此之前，旧版 UE4SS 仍可正常使用）。
 
 不过，如果其他 MOD 不支持 v4.0.0，游戏可能会崩溃，或者那个 MOD 可能无法工作（用 C++ 编写的 MOD 需要
 针对 UE4SS 的版本重新编译）。请安装该 MOD 的新版本。如果一定要换回 v3.0.1，请退出游戏，删除 `UE4SS.dll`，
@@ -493,9 +494,16 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   `Win64\ue4ss\UE4SS-settings.ini` 的 `GuiConsoleEnabled` 设为 `1`。
 
 **显示 `Failed to load UE4SS.dll`，游戏无法启动**
-: `UE4SS.dll` 不见了，例如被杀毒软件隔离时就会这样。如果被隔离了，请恢复它并加入排除项。
+: 如果 `UE4SS.dll` 还在，说明电脑上的 Visual C++ 运行库太旧，无法加载它（见下一项）。
+
+  如果 `UE4SS.dll` 不见了，可能是被杀毒软件隔离了。如果被隔离了，请恢复它并加入排除项。
   否则删除 `settings.ini` 后启动 `DRGTranslate.exe`，重新回答一遍和第一次相同的问题，就会重新安装。
+
   如果想先只玩游戏，请把 `FSD\Binaries\Win64\dwmapi.dll` 改名为 `dwmapi.dll.off`。
+
+**显示"Visual C++ 运行库太旧，无法加载 UE4SS v4.0.0"**
+: 请安装 Microsoft 的[最新 Visual C++ 运行库（x64）](https://aka.ms/vc14/vc_redist.x64.exe)，然后重新启动
+  `DRGTranslate.exe`。UE4SS v4.0.0 需要 14.29 或更高版本，而 Steam 随游戏安装的是 14.28。
 
 **UE4SS 日志里出现 `Lost the bridge`**
 : `DRGTranslate.exe` 没有在运行。请先于游戏启动它。
