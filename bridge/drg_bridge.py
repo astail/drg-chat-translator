@@ -509,16 +509,14 @@ class Ipc:
         # 起動ごとに変わる番号。bridge.alive に書き、MOD が「bridge が入れ替わった」
         # （再起動で to_bridge.txt が空になり HELLO / NAME が消えた）ことに気づけるようにする
         self.boot_id = int(time.time() * 1000)
-        for p in (self.p_out, self.p_in):
+        # game.alive は前回の時刻が残っていると「つながった」と誤判定するので、一緒に空にする
+        # （MOD が開いたままにしているので、Windows では消せない）
+        for p in (self.p_out, self.p_in, self.p_game_alive):
             try:
                 with open(p, "w", encoding="utf-8"):
                     pass
             except OSError:
                 pass
-        try:
-            os.remove(self.p_game_alive)
-        except OSError:
-            pass
 
     def read_lines(self) -> list[list[str]]:
         """届いた分を読み、完結した行だけを返す。
@@ -567,12 +565,12 @@ class Ipc:
             except OSError as exc:
                 log.warning(t("b.ipc.write_failed"), exc)
 
-    def heartbeat(self) -> None:
+    def heartbeat(self, now: float | None = None) -> None:
         try:
             with open(self.p_alive, "w", encoding="utf-8") as f:
                 # 時刻は最後に置く（MOD は行末の数字を時刻として読む。起動番号を知らない
                 # 古い MOD でも読めるように）
-                f.write(f"{VERSION} {self.boot_id} {int(time.time())}\n")
+                f.write(f"{VERSION} {self.boot_id} {int(time.time() if now is None else now)}\n")
         except OSError:
             pass
 
@@ -590,6 +588,9 @@ class Ipc:
         return -5.0 <= age <= 20.0
 
     def cleanup(self) -> None:
+        # MOD が開いたままにしていると、Windows では bridge.alive を消せない。時刻を 0 に
+        # しておけば、止まったことが（時刻が古くなるのを待たずに）すぐ伝わる
+        self.heartbeat(0)
         try:
             os.remove(self.p_alive)
         except OSError:
