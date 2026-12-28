@@ -69,7 +69,8 @@ def install(tmp_path, empty_game, install_ps1, make_ue4ss_zip):
     """
     zip_path = tmp_path / "ue4ss.zip"
 
-    def run(*args: str, files: dict[str, bytes] = V4_ZIP, trusted: bool = True):
+    def run(*args: str, files: dict[str, bytes] = V4_ZIP, trusted: bool = True,
+            before: str = ""):
         data = make_ue4ss_zip(files)
         zip_path.write_bytes(data)
 
@@ -79,7 +80,7 @@ def install(tmp_path, empty_game, install_ps1, make_ue4ss_zip):
 
         download = ("function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing) "
                     f"Copy-Item '{zip_path}' $OutFile }}")
-        return install_ps1(empty_game, *args, edit=edit, before=download)
+        return install_ps1(empty_game, *args, edit=edit, before=f"{download}\n{before}")
 
     return run
 
@@ -185,6 +186,56 @@ def test_failed_update_keeps_the_old_version(win64, install) -> None:
     after = tree(win64)
     assert after["UE4SS.dll"] == OLD["UE4SS.dll"]
     assert "UE4SS.dll.new" not in after
+
+
+CMDLET = "Microsoft.PowerShell.Management"
+# 本物の Copy-Item をそのまま呼ぶ（パイプで受け取ったものも渡す）
+COPY = (f"$from = @($input); if ($from.Count) {{ $from | {CMDLET}\\Copy-Item @args }} "
+        f"else {{ {CMDLET}\\Copy-Item @args }}")
+
+
+def test_quarantined_new_dll_rolls_back(win64, install) -> None:
+    """置く直前にウイルス対策ソフトが新しい DLL を消しても、前の DLL に戻ること。"""
+    put(win64, OLD)
+    code, output = install(before=(
+        f"function Move-Item {{ {CMDLET}\\Move-Item @args; if ([string]$args[1] -like '*UE4SS.dll.bak') "
+        "{ Remove-Item ($args[0] + '.new') -Force } }"))
+    assert code == 0, output
+    after = tree(win64)
+    assert after["UE4SS.dll"] == OLD["UE4SS.dll"]
+    assert not any(name.startswith("ue4ss/") for name in after)
+
+
+def test_quarantined_dll_does_not_stop_the_game(win64, install) -> None:
+    """展開した UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
+    code, output = install(before=(
+        f"function Copy-Item {{ {COPY}; "
+        "if ([string]$args[1] -like '*UE4SS.dll') { Remove-Item $args[1] -Force } }"))
+    assert code == 1, output
+    assert "dwmapi.dll" not in tree(win64)
+
+
+def test_killed_fresh_install_is_finished_next_time(win64, install) -> None:
+    """UE4SS.dll を置く前に窓を閉じられても、次で dwmapi.dll までそろうこと。"""
+    code, output = install(before=(
+        "function Copy-Item { if ([string]$args[1] -like '*UE4SS.dll') { exit 9 }; "
+        f"{COPY} }}"))
+    assert code == 9, output
+    assert not (win64 / "ue4ss/UE4SS.dll").exists() and (win64 / "ue4ss/Mods").exists()
+    code, output = install()
+    assert code == 0, output
+    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
+
+
+def test_old_zip_next_to_files_of_the_new_layout(win64, install) -> None:
+    """-UE4SSVersion で v3 を選んだとき、v3 の zip に無いファイルが残っていても入ること。"""
+    put(win64, {"ue4ss/Mods/mods.txt": b"BetterHud : 1\n"})
+    zip_files = without(OLD, "Mods/BetterHud/Scripts/main.lua", "Mods/DRGTranslate/enabled.txt",
+                        "Mods/DRGTranslate/Scripts/config.lua")
+    code, output = install("-UE4SSVersion", "v3.0.0", files=zip_files)
+    assert code == 0, output
+    assert (win64 / "UE4SS.dll").read_bytes() == OLD["UE4SS.dll"]
+    assert (win64 / "ue4ss/Mods/mods.txt").read_bytes() == b"BetterHud : 1\n"
 
 
 def test_uninstall_cleans_both_layouts(win64, install) -> None:

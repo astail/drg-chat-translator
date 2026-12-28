@@ -281,13 +281,17 @@ def extract_ue4ss(target: str, data: bytes) -> None:
     """配布 zip を展開する。途中で失敗しても、ゲームは起動できるままにする。
 
     v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。だから最後に置く。
+    UE4SS.dll はその直前。ほかを展開している間に窓を閉じられても、次は入れ直しになるように。
     """
     folder = os.path.join(target, "ue4ss")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         skip = {n for n in UE4SS_USER_FILES if os.path.exists(os.path.join(target, n))}
-        skip.add("dwmapi.dll")
+        skip |= {"dwmapi.dll", "ue4ss/UE4SS.dll"}
         try:
             z.extractall(target, [n for n in z.namelist() if n not in skip])
+            dll = z.extract("ue4ss/UE4SS.dll", target)
+            if not os.path.exists(dll):  # ウイルス対策ソフトがすぐに隔離することがある
+                raise FileNotFoundError(dll)
             os.replace(z.extract("dwmapi.dll", folder), os.path.join(target, "dwmapi.dll"))
         except BaseException:
             # UE4SS.dll を残すと、次は導入済みとみなされ、dwmapi.dll が無いままになる
@@ -336,6 +340,10 @@ def replace_ue4ss_dll(game: str, data: bytes) -> None:
         os.replace(dll, dll + ".bak")
         os.replace(dll + ".new", dll)
     except BaseException:
+        # .new がウイルス対策ソフトに隔離されて消えていると、undo_ue4ss_update では戻らない
+        with contextlib.suppress(OSError):
+            if not os.path.exists(dll):
+                os.replace(dll + ".bak", dll)
         undo_ue4ss_update(game)
         raise
 

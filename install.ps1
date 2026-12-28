@@ -236,13 +236,19 @@ if (-not $UE4SSDir) {
     try {
         Expand-UE4SS $tmp
         foreach ($rel in $UE4SSUserFiles) {
-            if (Test-Path (Join-Path $Win64 $rel)) { Remove-Item (Join-Path $tmp $rel) -Force }
+            $fresh = Join-Path $tmp $rel
+            if ((Test-Path (Join-Path $Win64 $rel)) -and (Test-Path $fresh)) { Remove-Item $fresh -Force }
         }
         # v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。途中で失敗しても
-        # ゲームが起動できるように、最後に置く。ウィザードの extract_ue4ss と同じ
-        Get-ChildItem $tmp | Where-Object { $_.Name -ne "dwmapi.dll" } |
+        # ゲームが起動できるように、最後に置く。UE4SS.dll はその直前。ウィザードの extract_ue4ss と同じ
+        $rel = "ue4ss\UE4SS.dll"
+        if (-not (Test-Path (Join-Path $tmp $rel))) { $rel = "UE4SS.dll" }  # v3 の zip
+        $held = Join-Path $tmp "UE4SS.dll.held"
+        Move-Item (Join-Path $tmp $rel) $held
+        Get-ChildItem $tmp | Where-Object { @("dwmapi.dll", "UE4SS.dll.held") -notcontains $_.Name } |
             Copy-Item -Destination $Win64 -Recurse -Force
-        # Copy-Item は、フォルダを作れなくても例外を投げないことがある
+        Copy-Item $held (Join-Path $Win64 $rel) -Force
+        # ウイルス対策ソフトがすぐに隔離することがある
         if (-not (Get-UE4SSDir)) { throw "UE4SS.dll を置けませんでした" }
         Copy-Item (Join-Path $tmp "dwmapi.dll") $Win64 -Force
     } catch {
@@ -281,6 +287,8 @@ if (-not $UE4SSDir) {
         $updated = $true
     } catch {
         $reason = $_.Exception.Message
+        # .new がウイルス対策ソフトに隔離されて消えていると、Undo-UE4SSUpdate では戻らない
+        try { if (-not (Test-Path $dll)) { Move-Item "$dll.bak" $dll } } catch { }
         Undo-UE4SSUpdate
         Warn "UE4SS を $UE4SSVersion に更新できませんでした: $reason（前の版のまま続けます）"
     } finally {

@@ -236,6 +236,24 @@ def test_stopped_halfway_is_finished_next_time(win64, serve_ue4ss, update, monke
     assert tree(win64) == {**files, dll: V4, f"{dll}.bak": files[dll]}
 
 
+@pytest.mark.parametrize("files, folder", [(OLD_FILES, ""), (DEV_FILES, "ue4ss/")])
+def test_quarantined_new_dll_rolls_back(win64, serve_ue4ss, update, monkeypatch, files,
+                                        folder) -> None:
+    """置く直前にウイルス対策ソフトが新しい DLL を消しても、前の DLL に戻ること。"""
+    put(win64, files)
+    serve_ue4ss()
+    real = os.replace
+
+    def replace(src, dst):
+        real(src, dst)
+        if str(dst).endswith(".bak"):
+            (win64 / f"{folder}UE4SS.dll.new").unlink()
+
+    monkeypatch.setattr(setup_wizard.os, "replace", replace)
+    update()
+    assert tree(win64) == files
+
+
 def test_old_backups_do_not_stop_the_update(old, serve_ue4ss, update) -> None:
     """手で v3.0.1 に戻したあとでも更新できること（.bak が残っていても止まらない）。"""
     put(old, {"UE4SS.dll.bak": b"older"})

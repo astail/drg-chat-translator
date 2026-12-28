@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -156,6 +157,48 @@ def test_failed_install_does_not_stop_the_game(empty_game, win64, serve_ue4ss, m
         assert install_ue4ss(empty_game) is False
     assert list(win64.rglob("*.dll")) == []
 
+    assert install_ue4ss(empty_game) is True
+    assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
+
+
+def on_extract(monkeypatch, action) -> None:
+    """zip から1つ取り出すたびに action(取り出したファイルのパス) を呼ぶ。"""
+    real = zipfile.ZipFile._extract_member
+
+    def extract(self, *args):
+        path = real(self, *args)
+        action(Path(path))
+        return path
+
+    monkeypatch.setattr(zipfile.ZipFile, "_extract_member", extract)
+
+
+def test_quarantined_dll_does_not_stop_the_game(empty_game, win64, serve_ue4ss,
+                                                monkeypatch) -> None:
+    """展開した UE4SS.dll をウイルス対策ソフトがすぐ消したら、dwmapi.dll を置かないこと。"""
+    serve_ue4ss()
+    on_extract(monkeypatch, lambda path: path.unlink() if path.name == "UE4SS.dll" else None)
+    assert install_ue4ss(empty_game) is False
+    assert not (win64 / "dwmapi.dll").exists()
+
+
+@pytest.mark.parametrize("last", [SETTINGS, "mods.txt"])
+def test_killed_fresh_install_is_finished_next_time(empty_game, win64, serve_ue4ss, monkeypatch,
+                                                    last) -> None:
+    """展開の途中で窓を閉じられても（後片付けも走らない）、次で dwmapi.dll までそろうこと。"""
+    class Killed(BaseException):
+        pass
+
+    def stop(path):
+        if not isinstance(path, Path) or path.name == last:
+            raise Killed
+
+    serve_ue4ss()
+    with monkeypatch.context() as m:
+        on_extract(m, stop)
+        m.setattr(os, "remove", stop)
+        with pytest.raises(Killed):
+            install_ue4ss(empty_game)
     assert install_ue4ss(empty_game) is True
     assert (win64 / "dwmapi.dll").is_file() and (win64 / "ue4ss/UE4SS.dll").is_file()
 
