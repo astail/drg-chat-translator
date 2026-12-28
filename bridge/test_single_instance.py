@@ -56,6 +56,7 @@ def test_bridge_without_ipc_leaves_the_folder_alone(tmp_path, make_bridge) -> No
 
 def test_main_refuses_to_start_twice(isolated, capsys) -> None:
     """2つ目の起動は、すでに動いていると伝えて 0 以外で終わること（exe なら窓が閉じずに読める）。"""
+    os.environ["DRGT_UI_LANG"] = "en"  # 日本語の Windows でも同じ文言で確かめる
     running = Ipc(str(isolated / "ipc"))
     try:
         code = drg_bridge.main(["--fake", "--config", str(isolated / "none.ini"),
