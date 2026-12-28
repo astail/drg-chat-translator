@@ -1,0 +1,86 @@
+# UE4SS の新しい正式版が出ていたら Issue を立てる。
+#
+# UE4SS は Dependabot の対象にならないので、週1回ここで調べる。
+# フォルダ構成や API が変わることがあり実機での確認も要るので、版の書き換えはしない。
+# 公開リポジトリでは60日間活動がないと定期実行が止まる。止まったら Actions の画面で有効に戻す。
+
+name: ue4ss-update-check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 毎週月曜 07:17 JST。毎時0分は混みやすく、遅れたり取り消されたりするのでずらす
+    - cron: "17 22 * * 0"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ue4ss-update-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 新しい正式版があれば Issue を立てる
+        run: |
+          set -euo pipefail
+
+          current=$(sed -nE 's/^UE4SS_VERSION *= *"([^"]+)".*/\1/p' bridge/setup_wizard.py)
+          # releases/latest はプレリリース（開発版）を含まない
+          gh api repos/UE4SS-RE/RE-UE4SS/releases/latest > release.json
+          latest=$(jq -r '.tag_name // empty' release.json)
+          if [ -z "$current" ] || [ -z "$latest" ]; then
+            echo "::error::UE4SS の版を読み取れませんでした（現在: '$current' / 最新: '$latest'）"
+            exit 1
+          fi
+
+          echo "現在: $current / 最新: $latest"
+          if [ "$current" = "$latest" ]; then
+            exit 0
+          fi
+          # 旧系列の修正版が後から出たときなどに、下げる Issue を立てない
+          if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n1)" = "$current" ]; then
+            echo "::warning::最新の正式版 $latest は、現在の $current より古い版です"
+            exit 0
+          fi
+
+          # 閉じたものも含め、同じ版に上げる Issue があれば立てない（毎週同じ Issue を増やさない）。
+          # 不具合報告などを取り違えないよう、下の gh issue create が付ける題名の形で探す
+          gh issue list --state all --limit 1000 --json number,title > issues.json
+          existing=$(jq -r --arg v "$latest" \
+            '[.[] | select((.title | startswith("UE4SS を ")) and (.title | endswith(" から \($v) に上げる")))][0].number // empty' \
+            issues.json)
+          if [ -n "$existing" ]; then
+            echo "$latest の Issue はすでにあります: #$existing"
+            exit 0
+          fi
+
+          digest=$(jq -r --arg n "UE4SS_$latest.zip" \
+            '.assets[] | select(.name == $n) | .digest // empty' release.json)
+          digest=${digest#sha256:}
+
+          cat > body.md <<BODY
+          インストーラが入れる UE4SS は $current に固定されている。正式版の $latest が出ている。
+
+          - リリース: https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/$latest
+          - \`UE4SS_$latest.zip\` の SHA-256（GitHub の API が返す値。更新するときに、落とした zip でも計算して確かめる）: \`${digest:-取得できず。zip の名前が変わっていないか確かめる}\`
+
+          ## やること
+          - [ ] リリースノートで、フォルダ構成・設定・API の変更を確かめる
+          - [ ] \`bridge/setup_wizard.py\` の \`UE4SS_VERSION\` / \`UE4SS_SHA256\`
+          - [ ] \`install.ps1\` の \`\$UE4SSVersion\` / \`\$KnownUE4SSSha256\`
+          - [ ] 実機で確かめる
+
+          \`ue4ss-update-check\` ワークフローが自動で立てた Issue です。
+          BODY
+
+          gh issue create --title "UE4SS を $current から $latest に上げる" --label enhancement --body-file body.md
