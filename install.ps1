@@ -5,12 +5,14 @@
 .DESCRIPTION
     - Deep Rock Galactic のインストール先を自動検出（Steam のライブラリを走査）
     - UE4SS の有無を確認（-InstallUE4SS を付けると GitHub から取得して展開）
+    - 以前このスクリプトが入れた古い UE4SS は、-UpdateUE4SS を付けたときだけ更新
     - mod フォルダを UE4SS の Mods 配下へコピーし、mods.txt に登録
     - settings.ini を用意し、通信フォルダを作成
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install.ps1
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallUE4SS
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -UpdateUE4SS
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrary\steamapps\common\Deep Rock Galactic"
 #>
 
@@ -18,7 +20,8 @@
 param(
     [string]$GamePath,
     [switch]$InstallUE4SS,
-    [string]$UE4SSVersion = "v3.0.1",
+    [switch]$UpdateUE4SS,
+    [string]$UE4SSVersion = "v4.0.0",
     [switch]$Uninstall
 )
 
@@ -42,9 +45,28 @@ function Save-ModsTxt($path, $lines) {
 # 配布 zip の SHA-256。上流がファイルを差し替えても気づけるように、展開する前に照合する。
 # 版を上げるときは bridge/setup_wizard.py の UE4SS_SHA256 と一緒に更新する
 $KnownUE4SSSha256 = @{
+    "v4.0.0" = "251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45"
     "v3.0.1" = "4b47d4bceddd2f561a4e395bfa00924ccfc945af576a2d0c613e6537846c57ec"
 }
+# 以前の DRGTranslate が入れていた UE4SS.dll の SHA-256。v3 の DLL には版の情報が入って
+# いないので、中身で見分ける。ここに無い DLL（利用者が自分で入れた版など）には触らない。
+# bridge/setup_wizard.py の UE4SS_OLD_DLLS と一緒に更新する
+$OldUE4SSDll = @{
+    "8ac18fbffc1ef96b0662d4a2d537b3f224c26d65caaba7989a9404c566102b26" = "v3.0.1"
+}
 $ModName = "DRGTranslate"
+# UE4SS に同梱のサンプル MOD（mods.txt で無効にする）
+$SampleMods = @(
+    "cheatmanagerenablermod",
+    "actordumpermod",
+    "consolecommandsmod",
+    "consoleenablermod",
+    "splitscreenmod",
+    "linetracemod",
+    "bpmodloadermod",
+    "bpml_genericfunctions",
+    "jsbluaprofilermod"
+)
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Info($m) { Write-Host "[+] $m" -ForegroundColor Cyan }
@@ -107,65 +129,124 @@ if (-not (Test-Path (Join-Path $Win64 "FSD-Win64-Shipping.exe"))) {
 }
 Ok "ゲーム: $GamePath"
 
-function Get-ModsDir {
-    foreach ($rel in @("ue4ss\Mods", "Mods")) {
-        $p = Join-Path $Win64 $rel
+# UE4SS.dll のあるフォルダ。v4 は Win64\ue4ss に、v3 は Win64 に入る。両方にあるときは
+# ue4ss が使われる（v4 の dwmapi.dll が読む順）。ウィザードの ue4ss_dir と同じ
+function Get-UE4SSDir {
+    foreach ($dir in @((Join-Path $Win64 "ue4ss"), $Win64)) {
+        if (Test-Path (Join-Path $dir "UE4SS.dll")) { return $dir }
+    }
+    return $null
+}
+
+# UE4SS が使っている設定ファイルや Mods の場所。UE4SS と同じく、UE4SS.dll のあるフォルダを
+# 見て、無ければ Win64 を見る。ウィザードの find_ue4ss_item と同じ
+function Find-UE4SSItem($name) {
+    $dir = Get-UE4SSDir
+    if (-not $dir) { $dir = Join-Path $Win64 "ue4ss" }
+    foreach ($d in @($dir, $Win64)) {
+        $p = Join-Path $d $name
         if (Test-Path $p) { return $p }
     }
     return $null
 }
 
+# UE4SS の配布 zip を取ってきて、SHA-256 を照合してから展開する
+function Expand-UE4SS($dest) {
+    $url = "https://github.com/UE4SS-RE/RE-UE4SS/releases/download/$UE4SSVersion/UE4SS_$UE4SSVersion.zip"
+    $zip = Join-Path $env:TEMP "UE4SS_$UE4SSVersion.zip"
+    Info "UE4SS $UE4SSVersion を取得します"
+    Write-Host "      $url"
+    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+    $want = $KnownUE4SSSha256[$UE4SSVersion]
+    if ($want) {
+        $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
+        if ($got -ne $want) {
+            Remove-Item $zip -Force
+            Die "ダウンロードした UE4SS の zip が想定のものと違います（SHA-256 が一致しません）。展開せずに止めました。"
+        }
+        Ok "SHA-256 を確認しました"
+    } else {
+        Warn "UE4SS $UE4SSVersion の SHA-256 は登録されていないので、照合せずに展開します"
+    }
+    Info "展開先: $dest"
+    Expand-Archive -Path $zip -DestinationPath $dest -Force
+    Remove-Item $zip -Force
+}
+
 # アンインストールは、UE4SS の確認・導入や UE4SS-settings.ini の書き換えより前に済ませる。
 # 消すための実行で設定を書き換えないため、また UE4SS を先に消した人でも MOD を外せるようにするため
 if ($Uninstall) {
-    $ModsDir = Get-ModsDir
-    if (-not $ModsDir) {
+    # UE4SS を手で入れ替えた人は、新旧両方の Mods に MOD が残っていることがあるので、両方から外す
+    $ModsDirs = @(@("ue4ss\Mods", "Mods") | ForEach-Object { Join-Path $Win64 $_ } | Where-Object { Test-Path $_ })
+    if ($ModsDirs.Count -eq 0) {
         Ok "Mods フォルダが無いので、外すものはありません"
         exit 0
     }
-    $Dest = Join-Path $ModsDir $ModName
-    $Backup = Join-Path $ModsDir "$ModName.bak"
-    $ModsTxt = Join-Path $ModsDir "mods.txt"
-    if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force; Ok "$ModName を削除しました" }
-    if (Test-Path $Backup) { Remove-Item $Backup -Recurse -Force; Ok "$ModName.bak（入れ直しのときの控え）を削除しました" }
-    if (Test-Path $ModsTxt) {
-        $kept = @(Get-Content $ModsTxt -Encoding UTF8 | Where-Object { $_ -notmatch "^\s*$ModName\s*:" })
-        Save-ModsTxt $ModsTxt $kept
-        Ok "mods.txt から削除しました（元の内容は mods.txt.bak）"
+    foreach ($ModsDir in $ModsDirs) {
+        $Dest = Join-Path $ModsDir $ModName
+        $Backup = Join-Path $ModsDir "$ModName.bak"
+        $ModsTxt = Join-Path $ModsDir "mods.txt"
+        if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force; Ok "$ModName を削除しました: $Dest" }
+        if (Test-Path $Backup) { Remove-Item $Backup -Recurse -Force; Ok "$ModName.bak（入れ直しのときの控え）を削除しました" }
+        if (Test-Path $ModsTxt) {
+            $lines = @(Get-Content $ModsTxt -Encoding UTF8)
+            $kept = @($lines | Where-Object { $_ -notmatch "^\s*$ModName\s*:" })
+            if ($kept.Count -lt $lines.Count) {
+                Save-ModsTxt $ModsTxt $kept
+                Ok "mods.txt から削除しました（元の内容は mods.txt.bak）"
+            }
+        }
     }
-    $SettingsIni = Join-Path $Win64 "UE4SS-settings.ini"
-    if (Test-Path $SettingsIni) {
+    $SettingsIni = Find-UE4SSItem "UE4SS-settings.ini"
+    if ($SettingsIni) {
         Warn ("UE4SS-settings.ini の bUseUObjectArrayCache / GuiConsoleEnabled / EnableDumping は、" +
               "導入時に変えたままです。他の MOD のために戻したい場合は次のファイルを編集してください: $SettingsIni")
     }
     exit 0
 }
 
-$ue4ssDll = @("UE4SS.dll", "ue4ss\UE4SS.dll") | ForEach-Object { Join-Path $Win64 $_ } |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-
-if (-not $ue4ssDll) {
-    if ($InstallUE4SS) {
-        $url = "https://github.com/UE4SS-RE/RE-UE4SS/releases/download/$UE4SSVersion/UE4SS_$UE4SSVersion.zip"
-        $zip = Join-Path $env:TEMP "UE4SS_$UE4SSVersion.zip"
-        Info "UE4SS $UE4SSVersion を取得します"
-        Write-Host "      $url"
-        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-        $want = $KnownUE4SSSha256[$UE4SSVersion]
-        if ($want) {
-            $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
-            if ($got -ne $want) {
-                Remove-Item $zip -Force
-                Die "ダウンロードした UE4SS の zip が想定のものと違います（SHA-256 が一致しません）。展開せずに止めました。"
+$UE4SSDir = Get-UE4SSDir
+if ($UE4SSDir) {
+    $old = $OldUE4SSDll[(Get-FileHash (Join-Path $UE4SSDir "UE4SS.dll") -Algorithm SHA256).Hash.ToLower()]
+    if ($old -and -not $UpdateUE4SS) {
+        Info "UE4SS は以前の版（$old）です。このままでも動きます。$UE4SSVersion に上げるときは -UpdateUE4SS を付けてください（ほかの MOD を入れているなら、その版で動くか確かめてから）"
+    } elseif ($old) {
+        # 前の配置のまま、UE4SS.dll と dwmapi.dll だけを入れ替える。zip をそのまま展開すると
+        # Win64\ue4ss ができて、Win64\Mods に入れてある他の MOD が黙って読まれなくなる。
+        # ウィザードの replace_ue4ss_dlls と同じ
+        $tmp = Join-Path $env:TEMP "UE4SS_$UE4SSVersion"
+        $parked = @()
+        try {
+            Expand-UE4SS $tmp
+            foreach ($rel in @("ue4ss\UE4SS.dll", "dwmapi.dll")) {
+                $new = Join-Path $tmp $rel
+                $current = Join-Path $UE4SSDir (Split-Path -Leaf $rel)
+                if (Test-Path $current) { Move-Item $current "$current.bak" -Force; $parked += $current }
+                Copy-Item $new $current
             }
-            Ok "SHA-256 を確認しました"
-        } else {
-            Warn "UE4SS $UE4SSVersion の SHA-256 は登録されていないので、照合せずに展開します"
+        } catch {
+            foreach ($current in $parked) { Move-Item "$current.bak" $current -Force }
+            Die "UE4SS を更新できませんでした: $($_.Exception.Message)（$old のままです）"
+        } finally {
+            if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
         }
-        Info "展開先: $Win64"
-        Expand-Archive -Path $zip -DestinationPath $Win64 -Force
-        Remove-Item $zip -Force
+        Ok "UE4SS を $old から $UE4SSVersion に更新しました（前の DLL は .bak に残しました）"
+    } elseif ($UpdateUE4SS) {
+        Info "入っている UE4SS は、DRGTranslate が以前入れた版ではないので、そのままにします"
+    }
+} else {
+    if ($InstallUE4SS) {
+        Expand-UE4SS $Win64
         Ok "UE4SS を展開しました"
+        # DLL だけ消して入れ直した人など。前の配置の MOD は、黙って読まれなくなる
+        $unused = Join-Path $Win64 "Mods"
+        $known = $SampleMods + @("shared", "keybinds", $ModName, "$ModName.bak")
+        $left = @(Get-ChildItem $unused -Directory -ErrorAction SilentlyContinue |
+                  Where-Object { $known -notcontains $_.Name } | ForEach-Object { $_.Name })
+        if ($left.Count -gt 0) {
+            Warn ("$unused にある MOD（" + ($left -join ", ") + "）は読み込まれません。使うときは " +
+                  (Find-UE4SSItem "Mods") + " へ移し、そこの mods.txt にも書いてください")
+        }
     } else {
         Warn "UE4SS が見つかりません。"
         Write-Host ""
@@ -179,15 +260,15 @@ if (-not $ue4ssDll) {
     }
 }
 
-$ModsDir = Get-ModsDir
+$ModsDir = Find-UE4SSItem "Mods"
 if (-not $ModsDir) {
-    $ModsDir = Join-Path $Win64 "Mods"
+    $ModsDir = Join-Path (Get-UE4SSDir) "Mods"
     New-Item -ItemType Directory -Path $ModsDir -Force | Out-Null
 }
 Ok "Mods フォルダ: $ModsDir"
 
-$SettingsIni = Join-Path $Win64 "UE4SS-settings.ini"
-if (Test-Path $SettingsIni) {
+$SettingsIni = Find-UE4SSItem "UE4SS-settings.ini"
+if ($SettingsIni) {
     $safe = @{
         "bUseUObjectArrayCache" = "false"
         "GuiConsoleEnabled"     = "0"
@@ -245,17 +326,6 @@ try {
 Ok "mod をコピーしました: $Dest"
 
 if (-not (Test-Path $ModsTxt)) { New-Item -ItemType File -Path $ModsTxt -Force | Out-Null }
-$samples = @(
-    "cheatmanagerenablermod",
-    "actordumpermod",
-    "consolecommandsmod",
-    "consoleenablermod",
-    "splitscreenmod",
-    "linetracemod",
-    "bpmodloadermod",
-    "bpml_genericfunctions",
-    "jsbluaprofilermod"
-)
 $lines = @(Get-Content $ModsTxt -Encoding UTF8 -ErrorAction SilentlyContinue)
 $registered = $false
 $disabled = @()
@@ -269,7 +339,7 @@ $lines = @($lines | ForEach-Object {
         $script:registered = $true
         return "$ModName : 1"
     }
-    if ($samples -contains $name.ToLower()) {
+    if ($SampleMods -contains $name.ToLower()) {
         if ((($s -split ":", 2)[1]).Trim() -ne "0") { $script:disabled += $name }
         return "$name : 0"
     }

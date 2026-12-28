@@ -89,7 +89,7 @@ warn(t("w.failed", err=exc))                   # {name} は kwargs で埋める
 | | |
 |---|---|
 | Deep Rock Galactic | Steam 版（Windows） |
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) | v3.0.1 以降。インストーラで自動導入できます |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) | v4.0.0（インストーラで自動導入できます）。v3.0.1 でも動きます |
 | Python | 3.10 以降を推奨（`openai` が 3.10+ を要求。`deepl` / `claude` なら 3.9 でも可） |
 | 翻訳APIのキー | **必須**。DeepL / Claude / OpenAI のいずれか |
 
@@ -127,6 +127,9 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallUE4SS
 # UE4SS を既に入れている場合
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 
+# 以前の DRGTranslate が入れた UE4SS v3.0.1 を、v4.0.0 に更新する場合
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -UpdateUE4SS
+
 # ゲームの場所を自動検出できないとき
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrary\steamapps\common\Deep Rock Galactic"
 ```
@@ -134,12 +137,14 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -GamePath "G:\SteamLibrar
 インストーラは次のことをします。
 
 1. Steam のライブラリから Deep Rock Galactic を探す
-2. UE4SS の有無を確認（`-InstallUE4SS` なら GitHub から取得して `FSD\Binaries\Win64` へ展開）
+2. UE4SS の有無を確認（`-InstallUE4SS` なら GitHub から取得して `FSD\Binaries\Win64` へ展開。
+   `-UpdateUE4SS` なら古い版を入れ替える。[UE4SS の版と置き場所](INTERNALS.md#ue4ss-の版と置き場所)）
 3. `mod\DRGTranslate` を UE4SS の `Mods` 配下へコピーし、`mods.txt` に登録
 4. `settings.ini` を用意し、通信用フォルダ `%APPDATA%\DRGTranslate` を作成
 
 アンインストールは `-Uninstall` を付けて実行してください。MOD と入れ直しのときの控え
 （`DRGTranslate.bak`）を消し、`mods.txt` から行を外します（元の内容は `mods.txt.bak`）。
+`Mods` は新旧どちらの置き場所（`Win64\ue4ss` と `Win64`）も見ます。
 UE4SS の確認や `UE4SS-settings.ini` の書き換えはしないので、UE4SS を先に消していても動きます。
 
 ### ⚠ インストーラは APIキーと言語までは設定しません
@@ -240,6 +245,11 @@ py -3 -m ruff check bridge
 `to_game.txt` を読む、設定の環境変数を消す、`main()` を走らせても状態を残さない、といった
 共通の fixture は `bridge/conftest.py` にあります。
 
+ふだんは省かれるテストが2つあります。`test_install_ps1.py` は `install.ps1` を実際に動かして
+ウィザードと同じ結果になるかを見るもので、Windows でだけ走ります。`test_ue4ss_real_zip.py` は
+本物の UE4SS を GitHub から取ってきて導入と更新を確かめるもので、環境変数
+`UE4SS_TEST_DOWNLOAD=1` を付けたときだけ走ります（CI の Windows では両方とも走ります）。
+
 **bridge の通し確認**
 
 ```
@@ -260,7 +270,9 @@ python3 bridge/drg_bridge.py --fake --defaults --dir /tmp/drgtl &
 lua5.4 tools/mock_test.lua /tmp/drgtl client
 lua5.4 tools/mock_test.lua /tmp/drgtl host
 MOCK_PLAYERS=1 lua5.4 tools/mock_test.lua /tmp/drgtl host   # ソロのホスト
-lua5.4 tools/ipc_test.lua                  # 接続判定だけ（bridge 不要）
+MOCK_UE4SS=v3 lua5.4 tools/mock_test.lua /tmp/drgtl client  # UE4SS v3 で動かす（既定は v4）
+lua5.4 tools/ipc_test.lua                  # 接続判定とファイルの読み書き（bridge 不要）
+lua5.4 tools/util_test.lua                 # UE4SS の版ごとのループの選び方（bridge 不要）
 ```
 
 `--fake` は翻訳APIを呼ばずに目印を付けて返すテスト専用モードです。
@@ -343,7 +355,10 @@ git push origin v0.5.5
 UE4SS のバージョンと zip の SHA-256 も同じテストで照合します。上げるときは
 `bridge/setup_wizard.py` の `UE4SS_VERSION` / `UE4SS_SHA256` と `install.ps1` の `$UE4SSVersion` / `$KnownUE4SSSha256` を
 両方そろえてください（片方だけ上げると、exe で入れた人と `install.ps1` で
-入れた人に別の版の UE4SS が入ります）。
+入れた人に別の版の UE4SS が入ります）。それまで入れていた版の `UE4SS.dll` の SHA-256 を
+`UE4SS_OLD_DLLS` と `$OldUE4SSDll` に足すと、その版を入れている人に更新を案内できます。
+UE4SS は Dependabot の対象にならないので、新しい版が出たことは
+[リリースページ](https://github.com/UE4SS-RE/RE-UE4SS/releases)を見て確かめてください。
 
 公開前に中身を確認したいときは、Actions から `release` を手動実行すると
 リリースを作らずに zip だけが成果物として残ります。

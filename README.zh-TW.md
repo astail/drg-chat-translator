@@ -133,6 +133,12 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 如果找不到遊戲資料夾（例如遊戲位置是你手動輸入的），MOD 不會自動更換。這時請依照黑色視窗的
 提示，關閉遊戲，刪除 `settings.ini`，再重新啟動 `DRGTranslate.exe`。
 
+**UE4SS（讓 MOD 運作的外部工具）不會自動更新。** 繼續使用 v0.8.4 或更早版本的 DRGTranslate 裝入的
+UE4SS v3.0.1，翻譯也會照常運作。想換成 v4.0.0 時，請關閉遊戲，刪除 `settings.ini`，再重新啟動
+`DRGTranslate.exe`，並在 `[3]` 的「更新到 v4.0.0 嗎？」回答 `y`。被替換的只有 `UE4SS.dll` 和
+`dwmapi.dll`，其他 MOD 會原樣保留。想換回來時，刪除新的這兩個檔案，再把 `UE4SS.dll.bak` 和
+`dwmapi.dll.bak` 檔名中的 `.bak` 去掉。
+
 > **關於防毒軟體的警告**
 >
 > 這個 exe 沒有簽章，因此 Windows Defender 和部分安全軟體可能會發出警告。這是用
@@ -421,8 +427,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ### `config.lua` — 遊戲內的行為
 
-位於遊戲資料夾的 `FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua`
-（某些 UE4SS 版本是 `Win64\ue4ss\Mods\...`）。
+位於遊戲資料夾的 `FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua`
+（如果 UE4SS 是由 v0.8.4 或更早版本的 DRGTranslate 裝入的，則是 `Win64\Mods\...`）。
 
 | 項目 | 說明 |
 |---|---|
@@ -443,6 +449,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 - 直接使用發布的 exe，在實機上（單人房主）已確認日語的發送、接收翻譯、轉發、F9 切換以及
   日語/韓語/中文的顯示。
 - 把用英語打的發言翻成日語、韓語的設定（[變更語言](#變更語言)）也在實機上確認過。
+- UE4SS v4.0.0（全新安裝，以及從 v3.0.1 更新）和 v3.0.1，都已在實機上（單人房主）確認發送、接收翻譯和
+  F9 切換。
 - DeepL / Claude / OpenAI 三者都已確認可以實際翻譯。
 - 第一次啟動時的問題和黑色視窗的訊息，已用與發布相同方式建置的 exe 在 Windows 上逐一驗證了 6 種語言。
 - 已確認遊戲的語言設定裡有繁體中文和俄語的選項（來自遊戲本身的資料）。
@@ -454,35 +462,39 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ## 疑難排解
 
+> 如果 UE4SS 是由 v0.8.4 或更早版本的 DRGTranslate 裝入的，請把下文的 `Win64\ue4ss` 看作 `Win64`
+> （之後更新過 UE4SS 也一樣）。
+
 **遊戲啟動後立刻當掉（EXCEPTION_ACCESS_VIOLATION）**
 : 先把 MOD 分離出來排查。把 `FSD\Binaries\Win64\dwmapi.dll` 改名為 `dwmapi.dll.off`，
   UE4SS 會整個停用，回到原版遊戲。如果這樣就好了，表示當掉出在 UE4SS 那一側。請確認以下
   兩點。
 
-  1. `UE4SS-settings.ini` 的 `bUseUObjectArrayCache` 是否為 `false`。為 `true` 時 UE4SS
-     可能讀到已失效物件的指標而當掉。
-  2. `Mods\mods.txt` 裡 UE4SS 內建的範例 MOD（`ConsoleEnablerMod`、`BPModLoaderMod` 等）
-     是否為 `: 0`。翻譯不需要它們，而且它們會改寫引擎內部，容易成為當機來源。
+  1. `Win64\ue4ss\UE4SS-settings.ini` 的 `bUseUObjectArrayCache` 是否為 `false`。為 `true` 時
+     UE4SS 可能讀到已失效物件的指標而當掉。
+  2. `Win64\ue4ss\Mods\mods.txt` 裡 UE4SS 內建的範例 MOD（`ConsoleEnablerMod`、`BPModLoaderMod`
+     等）是否為 `: 0`。翻譯不需要它們，而且它們會改寫引擎內部，容易成為當機來源。
 
   這兩點從 v0.2.1 起會在第一次啟動時自動處理。如果是用舊版本裝的，刪除 `settings.ini` 後啟動
   `DRGTranslate.exe`，重新回答一次和第一次相同的問題即可解決。
   如果還是當掉，把 `mods.txt` 裡的 `DRGTranslate : 1` 改成 `: 0` 後啟動，看看是不是 MOD
   本身的問題。
+  如果是更新 UE4SS 之後才開始當掉的，請[換回之前的版本](#更新到新版本時)。
 
   另外，v0.2.2 有啟動後立刻當掉的問題，已在 v0.2.3 修正。
 
 **MOD 沒有被載入**
-: 請確認 `FSD\Binaries\Win64` 中有 `dwmapi.dll` 和 `UE4SS.dll`。
-  `Mods\mods.txt` 中需要有 `DRGTranslate : 1` 這一行。
-  載入狀況會寫在同一資料夾的 `UE4SS.log`（每次啟動都會重寫）。
+: 請確認 `FSD\Binaries\Win64` 中有 `dwmapi.dll`，`FSD\Binaries\Win64\ue4ss` 中有 `UE4SS.dll`。
+  `Win64\ue4ss\Mods\mods.txt` 中需要有 `DRGTranslate : 1` 這一行。
+  載入狀況會寫在 `Win64\ue4ss\UE4SS.log`（每次啟動都會重寫）。
   UE4SS 的獨立主控台視窗為了穩定性預設是關閉的。想看的話，把
-  `UE4SS-settings.ini` 的 `GuiConsoleEnabled` 設為 `1`。
+  `Win64\ue4ss\UE4SS-settings.ini` 的 `GuiConsoleEnabled` 設為 `1`。
 
 **UE4SS 記錄檔中出現 `Lost the bridge`**
 : `DRGTranslate.exe` 沒有在執行。請比遊戲先啟動它。
 
 **譯文沒有顯示**
-: 請確認 `FSD\Binaries\Win64\UE4SS.log` 中有三行 `hook registered: ...`。
+: 請確認 `FSD\Binaries\Win64\ue4ss\UE4SS.log` 中有三行 `hook registered: ...`。
   如果沒有，可能是遊戲更新導致函式名稱變了。
   想看得更詳細，把 `config.lua` 的 `debug = true`。
   如果只是顯示不出來，把 `settings.ini` 的 `DRGT_OVERLAY_ENABLED=true`，就可以顯示在小

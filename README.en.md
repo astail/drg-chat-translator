@@ -147,6 +147,13 @@ If the game folder cannot be found (for example because you typed the game's loc
 in yourself), the mod is not replaced automatically. In that case, as the console window
 says, close the game, delete `settings.ini` and start `DRGTranslate.exe` again.
 
+**UE4SS (the external tool the mod runs on) is not updated automatically.** UE4SS v3.0.1,
+which DRGTranslate v0.8.4 and earlier installed, still works, and translation is the same
+with it. To move to v4.0.0, close the game, delete `settings.ini`, start `DRGTranslate.exe`
+again and answer `y` to "Update to v4.0.0?" in step `[3]`. Only `UE4SS.dll` and `dwmapi.dll`
+are replaced; your other mods stay as they are. To go back, delete the two new files and
+remove `.bak` from the names of `UE4SS.dll.bak` and `dwmapi.dll.bak`.
+
 > **About antivirus warnings**
 >
 > This exe is not code-signed, so Windows Defender and some security software may warn
@@ -466,8 +473,8 @@ Keys are matched ignoring spaces, punctuation and letter case, so `rock and ston
 ### `config.lua` — behaviour inside the game
 
 It lives in the game folder, at
-`FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua`
-(some UE4SS versions use `Win64\ue4ss\Mods\...`).
+`FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua`
+(`Win64\Mods\...` if DRGTranslate v0.8.4 or earlier installed UE4SS).
 
 | Option | What it does |
 |---|---|
@@ -491,6 +498,8 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
   confirmed.
 - Translating English messages into Japanese and Korean
   ([Change the language](#change-the-language)) confirmed on a real machine as well.
+- With UE4SS v4.0.0 (both newly installed and updated from v3.0.1) and with v3.0.1, sending,
+  translating incoming messages and the F9 toggle confirmed on a real machine (hosting solo).
 - DeepL, Claude and OpenAI have all been confirmed to actually translate.
 - The first-launch questions and the console messages were checked in all six languages, on Windows, using an
   exe built the same way the released one is.
@@ -506,38 +515,43 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
 
 ## Troubleshooting
 
+> If DRGTranslate v0.8.4 or earlier installed UE4SS, read `Win64\ue4ss` below as `Win64`
+> (also if you have updated UE4SS since).
+
 **The game crashes right after it starts (EXCEPTION_ACCESS_VIOLATION)**
 : First find out whether mods are the cause. Rename `FSD\Binaries\Win64\dwmapi.dll` to
   `dwmapi.dll.off` and UE4SS is disabled entirely, leaving the plain game. If that fixes
   it, the crash is on the UE4SS side. Check the following.
 
-  1. Whether `bUseUObjectArrayCache` in `UE4SS-settings.ini` is `false`. With `true`,
-     UE4SS can read a stale object pointer and crash.
+  1. Whether `bUseUObjectArrayCache` in `Win64\ue4ss\UE4SS-settings.ini` is `false`. With
+     `true`, UE4SS can read a stale object pointer and crash.
   2. Whether the sample mods that ship with UE4SS (`ConsoleEnablerMod`, `BPModLoaderMod`
-     and so on) are set to `: 0` in `Mods\mods.txt`. They are not needed for translation,
-     and since they alter engine internals they are a common source of crashes.
+     and so on) are set to `: 0` in `Win64\ue4ss\Mods\mods.txt`. They are not needed for
+     translation, and since they alter engine internals they are a common source of crashes.
 
   Since v0.2.1 both are done automatically on the first launch. If you installed with an
   older version, delete `settings.ini`, start `DRGTranslate.exe` and answer the same
   questions as the first time again.
   If it still crashes, change `DRGTranslate : 1` in `mods.txt` to `: 0` and start the
   game to find out whether this mod itself is the cause.
+  If the crashes started after you updated UE4SS,
+  [go back to the previous version](#updating-to-a-new-version).
 
   Note that v0.2.2 had a bug that crashed the game right after startup. It was fixed in
   v0.2.3.
 
 **The mod is not loaded**
-: Check that `dwmapi.dll` and `UE4SS.dll` are in `FSD\Binaries\Win64`.
-  `Mods\mods.txt` needs a `DRGTranslate : 1` line.
-  What was loaded is written to `UE4SS.log` in the same folder (rewritten on every
-  launch). The separate UE4SS console window is off by default for stability; set
-  `GuiConsoleEnabled` to `1` in `UE4SS-settings.ini` if you want to see it.
+: Check that `dwmapi.dll` is in `FSD\Binaries\Win64` and `UE4SS.dll` is in
+  `FSD\Binaries\Win64\ue4ss`. `Win64\ue4ss\Mods\mods.txt` needs a `DRGTranslate : 1` line.
+  What was loaded is written to `Win64\ue4ss\UE4SS.log` (rewritten on every launch).
+  The separate UE4SS console window is off by default for stability; set `GuiConsoleEnabled`
+  to `1` in `Win64\ue4ss\UE4SS-settings.ini` if you want to see it.
 
 **The UE4SS log says `Lost the bridge`**
 : `DRGTranslate.exe` is not running. Start it before the game.
 
 **Translations do not show up**
-: Check that `FSD\Binaries\Win64\UE4SS.log` has three `hook registered: ...` lines. If they are
+: Check that `FSD\Binaries\Win64\ue4ss\UE4SS.log` has three `hook registered: ...` lines. If they are
   missing, a game update may have renamed the functions. For more detail, set
   `debug = true` in `config.lua`.
   If only the display is broken, set `DRGT_OVERLAY_ENABLED=true` in `settings.ini` to get

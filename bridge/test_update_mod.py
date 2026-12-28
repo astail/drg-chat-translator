@@ -55,6 +55,19 @@ def test_old_mod_is_replaced(game, caplog) -> None:
     assert any("0.0.1" in r.getMessage() and VERSION in r.getMessage() for r in caplog.records)
 
 
+def test_mod_in_the_new_layout_is_replaced(game) -> None:
+    """UE4SS v4 は Win64\\ue4ss\\Mods を読む。前の配置の残りがあっても、読まれるほうを入れ替えること。"""
+    _, old_mods = game
+    mods = old_mods.parent / "ue4ss" / "Mods"
+    _install(old_mods, "0.0.1")
+    _install(mods, "0.0.2")
+    (mods.parent / "UE4SS.dll").write_bytes(b"")
+    update_mod()
+    main_lua = f"{MOD_NAME}/Scripts/main.lua"
+    assert (mods / main_lua).read_text(encoding="utf-8") == _main_lua(VERSION)
+    assert (old_mods / main_lua).read_text(encoding="utf-8") == _main_lua("0.0.1")
+
+
 def test_same_version_is_left_alone(game) -> None:
     _, mods = game
     _install(mods, VERSION)

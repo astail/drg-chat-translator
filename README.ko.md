@@ -141,6 +141,13 @@ LICENSE               라이선스(MIT)
 그때는 검은 창의 안내대로 게임을 종료하고, `settings.ini` 를 지운 뒤
 `DRGTranslate.exe` 를 다시 실행하세요.
 
+**UE4SS(모드를 동작시키는 외부 도구)는 자동으로 업데이트되지 않습니다.** v0.8.4 이하의
+DRGTranslate 로 설치한 UE4SS v3.0.1 그대로도 번역은 지금까지처럼 동작합니다. v4.0.0 으로 바꾸려면
+게임을 종료하고, `settings.ini` 를 지운 뒤 `DRGTranslate.exe` 를 다시 실행해 `[3]` 의
+"v4.0.0 버전으로 업데이트할까요?"에 `y` 로 답하세요. 교체되는 것은 `UE4SS.dll` 과 `dwmapi.dll`
+뿐이고, 다른 모드는 그대로 남습니다. 되돌리려면 새 파일 두 개를 지우고, `UE4SS.dll.bak` 과
+`dwmapi.dll.bak` 의 이름에서 `.bak` 을 떼세요.
+
 > **백신 프로그램 경고에 대해**
 >
 > 이 exe 는 서명되어 있지 않아 Windows Defender 나 일부 보안 소프트웨어가 경고를 낼 수
@@ -443,8 +450,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ### `config.lua` — 게임 안에서의 동작
 
-게임 폴더의 `FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua` 에 있습니다
-(UE4SS 버전에 따라서는 `Win64\ue4ss\Mods\...`).
+게임 폴더의 `FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua` 에 있습니다
+(v0.8.4 이하의 DRGTranslate 로 UE4SS 를 설치했다면 `Win64\Mods\...`).
 
 | 항목 | 설명 |
 |---|---|
@@ -467,6 +474,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   중계 · F9 전환 · 일본어/한국어/중국어 표시까지는 확인했습니다.
 - 영어로 친 말을 일본어 · 한국어로 번역하는 설정([언어 바꾸기](#언어-바꾸기))도 실제
   환경에서 확인했습니다.
+- UE4SS 는 v4.0.0(새로 설치한 경우와 v3.0.1 에서 업데이트한 경우)과 v3.0.1 모두, 실제 환경(솔로 호스트)에서
+  송신 · 수신 번역 · F9 전환을 확인했습니다.
 - DeepL / Claude / OpenAI 세 가지 모두 실제로 번역되는 것을 확인했습니다.
 - 처음 실행할 때의 질문과 검은 창 메시지는, 배포와 같은 방법으로 빌드한 exe 를 Windows 에서 실행해
   6개 언어 모두 확인했습니다.
@@ -480,14 +489,17 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ## 문제 해결
 
+> 아래에 나오는 `Win64\ue4ss` 는, v0.8.4 이하의 DRGTranslate 로 UE4SS 를 설치했다면 `Win64` 로
+> 바꿔 읽으세요(그 뒤에 UE4SS 를 업데이트했어도 같습니다).
+
 **게임이 실행 직후에 튕긴다(EXCEPTION_ACCESS_VIOLATION)**
 : 먼저 모드를 분리해 봅니다. `FSD\Binaries\Win64\dwmapi.dll` 의 이름을
   `dwmapi.dll.off` 로 바꾸면 UE4SS 째로 꺼져 순정 게임으로 돌아갑니다. 이걸로 해결되면
   튕김은 UE4SS 쪽입니다. 다음을 확인하세요.
 
-  1. `UE4SS-settings.ini` 의 `bUseUObjectArrayCache` 가 `false` 인지. `true` 면 UE4SS 가
-     오래된 객체의 포인터를 읽어 튕길 수 있습니다.
-  2. `Mods\mods.txt` 에서 UE4SS 에 포함된 예제 모드(`ConsoleEnablerMod`,
+  1. `Win64\ue4ss\UE4SS-settings.ini` 의 `bUseUObjectArrayCache` 가 `false` 인지. `true` 면
+     UE4SS 가 오래된 객체의 포인터를 읽어 튕길 수 있습니다.
+  2. `Win64\ue4ss\Mods\mods.txt` 에서 UE4SS 에 포함된 예제 모드(`ConsoleEnablerMod`,
      `BPModLoaderMod` 등)가 `: 0` 인지. 번역에는 불필요하고 엔진 내부를 건드리므로 튕김의
      원인이 되기 쉽습니다.
 
@@ -496,21 +508,22 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   해결됩니다.
   그래도 튕긴다면 `mods.txt` 의 `DRGTranslate : 1` 을 `: 0` 으로 바꿔 실행해, 모드 본체가
   원인인지 확인하세요.
+  UE4SS 를 업데이트한 뒤부터 튕긴다면 [이전 버전으로 되돌리세요](#새-버전으로-업데이트할-때).
 
   참고로 v0.2.2 에는 실행 직후 튕기는 문제가 있었습니다. v0.2.3 에서 해결되었습니다.
 
 **모드가 로드되지 않는다**
-: `FSD\Binaries\Win64` 에 `dwmapi.dll` 과 `UE4SS.dll` 이 있는지 확인하세요.
-  `Mods\mods.txt` 에 `DRGTranslate : 1` 줄이 필요합니다.
-  로드 상황은 같은 폴더의 `UE4SS.log` 에 나옵니다(실행할 때마다 새로 쓰입니다).
+: `FSD\Binaries\Win64` 에 `dwmapi.dll` 이, `FSD\Binaries\Win64\ue4ss` 에 `UE4SS.dll` 이 있는지
+  확인하세요. `Win64\ue4ss\Mods\mods.txt` 에 `DRGTranslate : 1` 줄이 필요합니다.
+  로드 상황은 `Win64\ue4ss\UE4SS.log` 에 나옵니다(실행할 때마다 새로 쓰입니다).
   UE4SS 의 별도 콘솔 창은 안정성을 위해 기본적으로 꺼 두었습니다. 보고 싶다면
-  `UE4SS-settings.ini` 의 `GuiConsoleEnabled` 를 `1` 로 하세요.
+  `Win64\ue4ss\UE4SS-settings.ini` 의 `GuiConsoleEnabled` 를 `1` 로 하세요.
 
 **UE4SS 로그에 `Lost the bridge` 라고 나온다**
 : `DRGTranslate.exe` 가 동작하고 있지 않습니다. 게임보다 먼저 실행하세요.
 
 **번역이 표시되지 않는다**
-: `FSD\Binaries\Win64\UE4SS.log` 에 `hook registered: ...` 이 세 줄 나오는지 확인하세요.
+: `FSD\Binaries\Win64\ue4ss\UE4SS.log` 에 `hook registered: ...` 이 세 줄 나오는지 확인하세요.
   나오지 않는다면 게임 업데이트로 함수 이름이 바뀌었을 가능성이 있습니다.
   더 자세히 보려면 `config.lua` 의 `debug = true` 로 하세요.
   표시만 안 되는 경우에는 `settings.ini` 의 `DRGT_OVERLAY_ENABLED=true` 로 하면 작은 창에

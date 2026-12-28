@@ -354,6 +354,77 @@ _M.update({
         "zh-tw": "已安裝: {path}",
         "ru": "Установлено: {path}",
     },
+    "w.ue4ss.old_mods": {
+        "ja": "{old} にある MOD（{names}）は読み込まれません。"
+              "使うときは {new} へ移し、そこの mods.txt にも書いてください。",
+        "en": "Mods in {old} ({names}) will not be loaded. "
+              "To use them, move them to {new} and list them in the mods.txt there.",
+        "ko": "{old} 에 있는 모드({names})는 불러오지 않습니다. "
+              "사용하려면 {new} 폴더로 옮기고, 그 안의 mods.txt 에도 적어 주세요.",
+        "zh": "{old} 中的 MOD（{names}）不会被加载。"
+              "要使用的话，请移到 {new}，并写入那里的 mods.txt。",
+        "zh-tw": "{old} 中的 MOD（{names}）不會被載入。"
+                 "要使用的話，請移到 {new}，並寫入那裡的 mods.txt。",
+        "ru": "Моды из {old} ({names}) загружаться не будут. "
+              "Чтобы использовать их, перенесите в {new} и впишите в mods.txt в этой папке.",
+    },
+    "w.ue4ss.old": {
+        "ja": "以前の版（{old}）です。このままでも動きますが、{new} に更新できます。",
+        "en": "This is an older version ({old}). It still works, but you can update it to {new}.",
+        "ko": "이전 버전({old})입니다. 이대로도 동작하지만 {new} 버전으로 업데이트할 수 있습니다.",
+        "zh": "这是旧版本（{old}）。保持不变也能运行，但可以更新到 {new}。",
+        "zh-tw": "這是舊版本（{old}）。維持不變也能運作，但可以更新到 {new}。",
+        "ru": "Это старая версия ({old}). Она работает, но её можно обновить до {new}.",
+    },
+    "w.ue4ss.update_note": {
+        "ja": "入れ替えるのは UE4SS.dll と dwmapi.dll だけです。"
+              "他の MOD と mods.txt には触りません（前の DLL は .bak に残します）。",
+        "en": "Only UE4SS.dll and dwmapi.dll are replaced. "
+              "Your other mods and mods.txt are left alone (the old DLLs are kept as .bak).",
+        "ko": "UE4SS.dll 과 dwmapi.dll 만 교체합니다. "
+              "다른 모드와 mods.txt 는 건드리지 않습니다 (이전 DLL 은 .bak 으로 남겨 둡니다).",
+        "zh": "只替换 UE4SS.dll 和 dwmapi.dll。"
+              "不会改动其他 MOD 和 mods.txt（旧的 DLL 会保留为 .bak）。",
+        "zh-tw": "只替換 UE4SS.dll 和 dwmapi.dll。"
+                 "不會更動其他 MOD 和 mods.txt（舊的 DLL 會保留為 .bak）。",
+        "ru": "Заменяются только UE4SS.dll и dwmapi.dll. "
+              "Другие моды и mods.txt не затрагиваются (старые DLL останутся как .bak).",
+    },
+    "w.ue4ss.update_others": {
+        "ja": "ほかの MOD（{names}）が入っています。{new} で動くか分からないときは、更新しないでください。",
+        "en": "Other mods are installed ({names}). "
+              "If you are not sure they work with {new}, do not update.",
+        "ko": "다른 모드({names})가 설치되어 있습니다. "
+              "{new} 버전에서 동작하는지 확실하지 않으면 업데이트하지 마세요.",
+        "zh": "已安装其他 MOD（{names}）。如果不确定它们能否在 {new} 上运行，请不要更新。",
+        "zh-tw": "已安裝其他 MOD（{names}）。如果不確定它們能否在 {new} 上運作，請不要更新。",
+        "ru": "Установлены другие моды ({names}). "
+              "Если не уверены, что они работают с {new}, не обновляйте.",
+    },
+    "w.ue4ss.update_ask": {
+        "ja": "{new} に更新しますか？",
+        "en": "Update to {new}?",
+        "ko": "{new} 버전으로 업데이트할까요?",
+        "zh": "更新到 {new} 吗？",
+        "zh-tw": "更新到 {new} 嗎？",
+        "ru": "Обновить до {new}?",
+    },
+    "w.ue4ss.updated": {
+        "ja": "UE4SS を {new} に更新しました",
+        "en": "Updated UE4SS to {new}",
+        "ko": "UE4SS 를 {new} 버전으로 업데이트했습니다",
+        "zh": "已把 UE4SS 更新到 {new}",
+        "zh-tw": "已把 UE4SS 更新到 {new}",
+        "ru": "UE4SS обновлён до {new}",
+    },
+    "w.ue4ss.update_failed": {
+        "ja": "更新できませんでした: {err}（{old} のまま続けます）",
+        "en": "Could not update: {err} (continuing with {old})",
+        "ko": "업데이트하지 못했습니다: {err} ({old} 그대로 계속합니다)",
+        "zh": "无法更新: {err}（继续使用 {old}）",
+        "zh-tw": "無法更新: {err}（繼續使用 {old}）",
+        "ru": "Не удалось обновить: {err} (продолжаем с {old})",
+    },
     "w.ue4ss.read_failed": {
         "ja": "UE4SS-settings.ini を読めませんでした: {err}",
         "en": "Could not read UE4SS-settings.ini: {err}",

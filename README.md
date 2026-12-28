@@ -140,6 +140,13 @@ exe と同じフォルダにある `settings.ini` を削除してから `DRGTran
 そのときは黒い窓の案内のとおり、ゲームを終了し、`settings.ini` を削除してから
 `DRGTranslate.exe` を起動し直してください。
 
+**UE4SS（MOD を動かしている外部ツール）は、自動では更新しません。** v0.8.4 以前の DRGTranslate で
+入れた UE4SS v3.0.1 のままでも、翻訳は今までどおり動きます。v4.0.0 にしたいときは、ゲームを終了し、
+`settings.ini` を削除してから `DRGTranslate.exe` を起動し直し、`[3]` の「更新しますか？」に `y` と
+答えてください。入れ替えるのは `UE4SS.dll` と `dwmapi.dll` だけで、ほかの MOD はそのまま残ります。
+元に戻すときは、新しいほうの2つを消し、`UE4SS.dll.bak` と `dwmapi.dll.bak` の名前から `.bak` を
+取ってください。
+
 > **ウイルス対策ソフトの警告について**
 >
 > この exe は署名していないため、Windows Defender や一部のセキュリティソフトが
@@ -440,8 +447,8 @@ DRG の頻出フレーズを最初から登録済みです（exe に同梱され
 
 ### `config.lua` — ゲーム内の挙動
 
-ゲームフォルダの `FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua` にあります
-（UE4SS の版によっては `Win64\ue4ss\Mods\...`）。
+ゲームフォルダの `FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua` にあります
+（v0.8.4 以前の DRGTranslate で UE4SS を入れた場合は `Win64\Mods\...`）。
 
 | 項目 | 説明 |
 |---|---|
@@ -462,6 +469,8 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
 - 配布している exe をそのまま使い、実機（ソロのホスト）で、日本語の送信・受信の訳・
   中継・F9 の切り替え・日本語/韓国語/中国語の表示までは確認しています。
 - 英語で打った発言を日本語・韓国語に訳す設定（[言語を変える](#言語を変える)）も実機で確認しています。
+- UE4SS は v4.0.0（新しく入れた場合と、v3.0.1 から更新した場合）と v3.0.1 のどれでも、実機（ソロのホスト）で
+  送信・受信の訳・F9 の切り替えを確認しています。
 - DeepL / Claude / OpenAI の3つとも、実際に翻訳できることを確認しています。
 - 初めて起動したときの質問と黒い窓のメッセージは、配布と同じ手順でビルドした exe を Windows で動かし、
   6言語すべてで確認しています。
@@ -474,14 +483,17 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
 
 ## トラブルシューティング
 
+> 下に出てくる `Win64\ue4ss` は、v0.8.4 以前の DRGTranslate で UE4SS を入れた場合は `Win64` と
+> 読み替えてください（そのあと UE4SS を更新していても同じです）。
+
 **ゲームが起動直後にクラッシュする（EXCEPTION_ACCESS_VIOLATION）**
 : まず MOD を切り分けます。`FSD\Binaries\Win64\dwmapi.dll` の名前を
   `dwmapi.dll.off` に変えると UE4SS ごと無効になり、素のゲームに戻ります。
   これで直るならクラッシュは UE4SS 側です。次を確認してください。
 
-  1. `UE4SS-settings.ini` の `bUseUObjectArrayCache` が `false` になっているか。
+  1. `Win64\ue4ss\UE4SS-settings.ini` の `bUseUObjectArrayCache` が `false` になっているか。
      `true` だと UE4SS が古いオブジェクトのポインタを読んで落ちることがあります。
-  2. `Mods\mods.txt` で UE4SS 同梱のサンプル MOD（`ConsoleEnablerMod`、
+  2. `Win64\ue4ss\Mods\mods.txt` で UE4SS 同梱のサンプル MOD（`ConsoleEnablerMod`、
      `BPModLoaderMod` など）が `: 0` になっているか。翻訳には不要で、
      エンジン内部を書き換えるためクラッシュ源になりやすいものです。
 
@@ -490,21 +502,22 @@ MOD が入れ直され、編集していた `config.lua` は `Mods\DRGTranslate.
   答え直すと直ります。
   それでも落ちる場合は `mods.txt` の `DRGTranslate : 1` を `: 0` にして起動し、
   MOD 本体が原因かどうかを切り分けてください。
+  UE4SS を更新してから落ちるようになった場合は、[前の版に戻して](#新しい版にするとき)ください。
 
   なお v0.2.2 には、起動直後に落ちる不具合がありました。v0.2.3 で解消しています。
 
 **MODが読み込まれない**
-: `FSD\Binaries\Win64` に `dwmapi.dll` と `UE4SS.dll` があるか確認してください。
-  `Mods\mods.txt` に `DRGTranslate : 1` の行が必要です。
-  読み込み状況は同じフォルダの `UE4SS.log` に出ます（起動のたびに書き直されます）。
+: `FSD\Binaries\Win64` に `dwmapi.dll` が、`FSD\Binaries\Win64\ue4ss` に `UE4SS.dll` があるか
+  確認してください。`Win64\ue4ss\Mods\mods.txt` に `DRGTranslate : 1` の行が必要です。
+  読み込み状況は `Win64\ue4ss\UE4SS.log` に出ます（起動のたびに書き直されます）。
   なお UE4SS の別窓コンソールは安定性のため既定で切ってあります。見たいときは
-  `UE4SS-settings.ini` の `GuiConsoleEnabled` を `1` にしてください。
+  `Win64\ue4ss\UE4SS-settings.ini` の `GuiConsoleEnabled` を `1` にしてください。
 
 **UE4SS のログに `Lost the bridge` と出る**
 : `DRGTranslate.exe` が動いていません。ゲームより先に起動してください。
 
 **翻訳が表示されない**
-: `FSD\Binaries\Win64\UE4SS.log` に `hook registered: ...` が3行出ているか確認してください。
+: `FSD\Binaries\Win64\ue4ss\UE4SS.log` に `hook registered: ...` が3行出ているか確認してください。
   出ていない場合、ゲームのアップデートで関数名が変わった可能性があります。
   もっと詳しく見たいときは `config.lua` の `debug = true` にしてください。
   表示だけができない場合は `settings.ini` の `DRGT_OVERLAY_ENABLED=true` にすると
