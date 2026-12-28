@@ -299,7 +299,7 @@ end
 local function take_local_send()
     while #State.local_sends > 0 do
         local at = table.remove(State.local_sends, 1)
-        if (State.now - at) <= LOCAL_SEND_WINDOW_MS then return true end
+        if at and (State.now - at) <= LOCAL_SEND_WINDOW_MS then return true end
     end
     return false
 end
@@ -563,7 +563,7 @@ local function gc_own_sent()
         if #list == 0 then State.own_sent[text] = nil end
     end
     while #State.local_sends > 0
-            and (State.now - State.local_sends[1]) > LOCAL_SEND_WINDOW_MS do
+            and (State.now - (State.local_sends[1] or 0)) > LOCAL_SEND_WINDOW_MS do
         table.remove(State.local_sends, 1)
     end
     for name, expires_at in pairs(State.seen_senders) do
@@ -687,7 +687,9 @@ local function init()
             IPC.check_alive()
             IPC.beat(MOD_VERSION)
             IPC.expire_pending(State.now)
-            gc_own_sent()
+            -- 同じ一覧をフック（ゲームスレッド）も書き換えるので、片付けもゲームスレッドで行う。
+            -- ここで直接呼ぶと同時に書き換わって local_sends に穴が空き、自分の発言が訳されなくなる
+            U.in_game_thread(gc_own_sent)
         end
     end)
 end
