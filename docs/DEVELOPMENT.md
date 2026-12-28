@@ -25,7 +25,8 @@ exe を使わずにソースから動かす場合や、exe のビルド・リリ
   Deep Rock Galactic
   ├─ UE4SS ── DRGTranslate (Lua)
   │            ├─ AFSDGameState::ClientNewMessage      を hook  … 受信を横取り
-  │            └─ AFSDPlayerController::Server_NewMessage を hook … 送信を横取り
+  │            ├─ AFSDPlayerController::Server_NewMessage を hook … 送信を横取り（ホスト）
+  │            └─ AFSDPlayerState::GetChatSenderType     を hook … 送信を横取り（クライアント）
   │                    ↕  %APPDATA%\DRGTranslate\*.txt （ファイルIPC）
   └─ bridge (Python) ── 言語判定 → 用語集 → 翻訳API → キャッシュ
 ```

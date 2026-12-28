@@ -349,6 +349,31 @@ check(#mock.sent == sent_before + 1, "自分の2通目の戻りを、もう一�
       #mock.sent - sent_before)
 check(#mock.displayed == before, "自分の2通目の戻りを表示しない", last_display())
 
+print("-- チャット欄から打った発言 --")
+
+-- 実機のチャット欄は、送信の直前に GetChatSenderType を自分の PC で呼ぶ。そのあとの
+-- Server_NewMessage は、クライアントではホストの PC でしか実行されない（フックは発火しない）
+local function type_in_chat_box(text)
+    local before_send = mock.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"]
+    if before_send then before_send.pre(mock.Param({})) end
+    if role == "host" then
+        mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"].pre(mock.Param(mock.pc))
+    end
+    mock.receive("Kiyo", text)
+end
+for _, text in ipairs({ "ちょっと待ってて", "弾を取ってくる" }) do
+    sent_before = #mock.sent
+    type_in_chat_box(text)
+    settle()
+    check(#mock.sent == sent_before + 1, "チャット欄から打った発言を1回だけ訳して送る",
+          #mock.sent - sent_before)
+end
+sent_before = #mock.sent
+mock.receive("Kiyo", "同じ名前の別の人です")
+settle()
+check(#mock.sent == sent_before, "合図は余らない（同じ名前の人の発言を自分のものとしない）",
+      #mock.sent - sent_before)
+
 print("-- F9 切り替え --")
 
 check(mock.keybinds["F9"] ~= nil, "F9 が登録されている")
