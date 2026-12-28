@@ -350,6 +350,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 | model | 輸入/輸出（每百萬 token） | 適用情況 |
 |---|---|---|
 | `claude-haiku-4-5`（預設） | $1 / $5 | 短聊天用它就夠 |
+| `claude-haiku-5-5` | $0.10 / $0.50 | 新版 Haiku，想更省錢時 |
 | `claude-sonnet-5` | $2 / $10 | 想讓用字更自然時 |
 | `claude-opus-5` | $5 / $25 | 也會混入長文或複雜內容時 |
 
