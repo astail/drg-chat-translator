@@ -107,11 +107,18 @@ local still = IPC.connected
 IPC.check_alive()
 check(still and not IPC.connected, "bridge.alive が消えずに残っても、時刻が 0 なら4回で切断とみなす")
 
+--- 本物のファイルの、methods にあるものだけを差し替える
+local function wrap(f, methods)
+    return setmetatable(methods, { __index = function(_, name)
+        return function(_, ...) return f[name](f, ...) end
+    end })
+end
+
 -- Windows では、開くたびにウイルス対策の検査を待つことがある。UE4SS v4 ではゲームスレッドで
--- 読み書きするので、つながっている間（毎秒・毎回）は開かずに済ませること
+-- 読み書きするので、つながっている間（最初の回も、毎秒・毎回も）は開かずに済ませること
 do
     write_alive(string.format("0.7.1 5000 %d\n", os.time()))
-    IPC.check_alive()
+    IPC.init(dir)
     local opened = {}
     io.open = function(path, mode)
         opened[#opened + 1] = path
@@ -126,9 +133,64 @@ do
         IPC.check_alive()
         IPC.beat("0.7.1")
     end
-    io.open = open
     check(IPC.connected and #opened == 0, "つながっている間は、ループの中でファイルを開かない",
           table.concat(opened, ", "))
+
+    write_alive("")
+    IPC.check_alive()
+    write_alive(string.format("0.7.1 5000 %d\n", os.time()))
+    IPC.check_alive()
+    io.open = open
+    check(IPC.connected and #opened == 0, "bridge が書き直す途中の空の bridge.alive を読んでも、開き直さない",
+          table.concat(opened, ", "))
+end
+
+-- つながっていない間は、bridge が消せるように毎回閉じる。閉じ忘れて溜めないこと
+do
+    local count = 0
+    io.open = function(path, mode)
+        local f = open(path, mode)
+        if not f then return f end
+        count = count + 1
+        return wrap(f, { close = function() count = count - 1; return f:close() end })
+    end
+    write_alive("0.7.1 5000 0\n")
+    IPC.init(dir)
+    IPC.check_alive()
+    local before = count
+    for _ = 1, 10 do IPC.check_alive() end
+    io.open = open
+    check(count == before, "つながっていない間に、開いたままのファイルが増えない", count - before)
+end
+
+-- bridge が書いている途中に読んでも、行がそろうまで待ってから、1回だけ処理すること
+do
+    IPC.init(dir)
+    local got = {}
+    IPC.on("SAY", function(fields) got[#got + 1] = fields[2] end)
+    for _, part in ipairs({ "SAY\tfir", "st\nSAY\tsec", "ond\n" }) do
+        write_file("to_game.txt", part, "ab")
+        IPC.poll()
+    end
+    check(table.concat(got, ",") == "first,second", "途中まで届いた行は、そろってから1回だけ処理する",
+          table.concat(got, ","))
+end
+
+-- 開いたままのファイルが読めなくなったとき（ドライブが一度外れたなど）は、次の回に開き直すこと
+do
+    io.open = function(path, mode)
+        local f = open(path, mode)
+        if not f or not path:match("to_game") then return f end
+        return wrap(f, { seek = function() return nil, "device not ready" end })
+    end
+    IPC.init(dir)
+    io.open = open
+    local got = nil
+    IPC.on("SAY", function(fields) got = fields[2] end)
+    write_file("to_game.txt", "SAY\thello\n", "ab")
+    IPC.poll()
+    IPC.poll()
+    check(got == "hello", "to_game.txt を読めなくなったら、次の回に開き直して読む", got)
 end
 
 -- bridge は起動時に3つのファイルを空にする。開いたままでも、空になったあとの分を読み書きできること
@@ -164,14 +226,10 @@ local function with_writer(on_write, body)
         local f = open(path, mode)
         if not f then return f end
         local broken = false
-        return setmetatable({
-            write = function(_, text)
-                broken = broken or on_write() == false
-                if broken then return nil, "disk full" end
-                return f:write(text)
-            end,
-        }, { __index = function(_, method)
-            return function(_, ...) return f[method](f, ...) end
+        return wrap(f, { write = function(_, text)
+            broken = broken or on_write() == false
+            if broken then return nil, "disk full" end
+            return f:write(text)
         end })
     end
     IPC.init(dir)
@@ -197,19 +255,21 @@ do
     check(content == "NAME\tfirst\nNAME\tsecond\n", "書き出し中に積まれた行も次に書き出される", content)
 end
 
--- 書き出せなかったときは、溜まっていた行を順番どおりに残し、次に開き直して書くこと
+-- 書き出せなかったときは、溜まっていた行を順番どおりに残し、次に開き直して続きに書くこと
 do
     local writes, content = 0, nil
     with_writer(function()
         writes = writes + 1
-        if writes == 1 then IPC.send("NAME", "kept2"); return false end
+        if writes == 2 then IPC.send("NAME", "kept2"); return false end
     end, function()
+        IPC.send("NAME", "sent")
+        IPC.flush()
         IPC.send("NAME", "kept1")
         IPC.flush()
         IPC.flush()
         content = read_file("to_bridge.txt")
     end)
-    check(content == "NAME\tkept1\nNAME\tkept2\n", "書き出せなかった行は順番どおりに残る", content)
+    check(content == "NAME\tsent\nNAME\tkept1\nNAME\tkept2\n", "書き出せなかった行は順番どおりに残る", content)
 end
 
 do

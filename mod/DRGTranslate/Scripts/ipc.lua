@@ -254,13 +254,13 @@ end
 --- bridge が動いているか。
 function M.check_alive()
     local fresh = false
-    local boot = nil
+    local boot, content = nil, nil
     local f = path_alive and open_kept(path_alive, "rb")
     if f then
         f:seek("set", 0)
-        local content = f:read("a") or ""
+        content = f:read("a")
         local ts
-        ts, boot = read_alive(content)
+        ts, boot = read_alive(content or "")
         if ts then
             local age = os.time() - ts
             fresh = (age >= -5 and age <= 10)
@@ -283,8 +283,9 @@ function M.check_alive()
         return true
     end
 
-    -- 開いたままだと、bridge が終わるときに bridge.alive を消せない
-    close_kept(path_alive)
+    -- 開いたままだと、bridge が終わるときに bridge.alive を消せない。空のときは閉じない。
+    -- bridge が書き直している途中に読んだだけで、閉じると次の回に開くのを待つことになる
+    if content ~= "" then close_kept(path_alive) end
     alive_miss = alive_miss + 1
     if M.connected and alive_miss > 3 then
         M.connected = false
