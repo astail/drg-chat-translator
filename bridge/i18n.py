@@ -1182,18 +1182,6 @@ _M.update({
         "zh-tw": "轉發的譯文（%s）與原文不相稱，已捨棄，未送出",
         "ru": "Перевод для пересылки (%s) не похож на перевод сообщения, поэтому он не отправлен",
     },
-    "p.unknown_model": {
-        "ja": "%s は知らないモデルなので、旧世代のモデルとして送ります（effort は送りません）。"
-              "新しいモデルなら translate.py の表に足してください",
-        "en": "%s is not a model this version knows, so it is treated as an older model "
-              "(effort is not sent). If it is a new model, add it to the table in translate.py",
-        "ko": "%s 은(는) 알 수 없는 모델이라 이전 세대 모델로 취급합니다(effort 를 보내지 않음). "
-              "새 모델이면 translate.py 의 표에 추가하세요",
-        "zh": "%s 是未知的模型，按旧一代模型处理（不发送 effort）。如果是新模型，请加入 translate.py 的表中",
-        "zh-tw": "%s 是未知的模型，按舊一代模型處理（不送出 effort）。如果是新模型，請加入 translate.py 的表中",
-        "ru": "%s — неизвестная модель, она обрабатывается как модель предыдущего поколения "
-              "(effort не отправляется). Если это новая модель, добавьте её в таблицу в translate.py",
-    },
     "b.overlay.failed": {
         "ja": "オーバーレイを起動できません (%s)。ログのみで続行します",
         "en": "Cannot start the overlay (%s). Continuing with the log only",
@@ -1381,6 +1369,23 @@ _M.update({
         "zh": "翻译被拒绝{detail}",
         "zh-tw": "翻譯被拒絕{detail}",
         "ru": "Перевод отклонён{detail}",
+    },
+    "p.cut_off": {
+        "ja": "返事が上限（{limit} トークン）に届き、途中で切れました。"
+              "DRGT_CLAUDE_MAX_TOKENS を大きくしてください",
+        "en": "The reply hit the limit ({limit} tokens) and was cut off. Raise DRGT_CLAUDE_MAX_TOKENS",
+        "ko": "응답이 상한({limit} 토큰)에 도달해 중간에 잘렸습니다. DRGT_CLAUDE_MAX_TOKENS 를 늘리세요",
+        "zh": "回复达到上限（{limit} 个 token），中途被截断。请调大 DRGT_CLAUDE_MAX_TOKENS",
+        "zh-tw": "回覆達到上限（{limit} 個 token），中途被截斷。請調大 DRGT_CLAUDE_MAX_TOKENS",
+        "ru": "Ответ достиг предела ({limit} токенов) и был обрезан. Увеличьте DRGT_CLAUDE_MAX_TOKENS",
+    },
+    "p.schema_failed": {
+        "ja": "返事が指定した JSON の形になりませんでした",
+        "en": "The reply did not match the requested JSON format",
+        "ko": "응답이 지정한 JSON 형식과 맞지 않습니다",
+        "zh": "回复不符合指定的 JSON 格式",
+        "zh-tw": "回覆不符合指定的 JSON 格式",
+        "ru": "Ответ не соответствует заданному формату JSON",
     },
     "p.effort_ignored": {
         "ja": "%s では effort を使わないので、DRGT_CLAUDE_EFFORT は無視します",

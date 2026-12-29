@@ -87,9 +87,15 @@ def test_cached_languages_are_not_asked_again(tmp_path) -> None:
     assert out == {"ja": "<ja>hello", "ko": "<ko>hello", "zh": "<one>hello"}
 
 
-def _claude_with(resp) -> ClaudeProvider:
-    p = ClaudeProvider({"model": "claude-haiku-4-5", "api_key": "sk-test"})
-    create = lambda **kwargs: resp  # noqa: E731
+def _claude_with(resp, model: str = "claude-haiku-4-5",
+                 asked: list[dict] | None = None) -> ClaudeProvider:
+    p = ClaudeProvider({"model": model, "api_key": "sk-test"})
+
+    def create(**kwargs):
+        if asked is not None:
+            asked.append(kwargs)
+        return resp
+
     p._client = SimpleNamespace(messages=SimpleNamespace(create=create),
                                 beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
     return p
@@ -103,6 +109,27 @@ def test_claude_refusal_is_an_error() -> None:
         _claude_with(resp).translate("hello", None, "ja")
 
 
+@pytest.mark.parametrize("model, text", [
+    ("claude-haiku-4-5", "気をつけろ、大"),            # 1言語はただの文で返るモデル
+    ("claude-opus-5-6", '{"ja": "気をつけろ、大群"}'),  # JSON としては読めてしまうとき
+    ("claude-opus-5-6", ""),                       # 思考だけで上限に届いたとき
+])
+@pytest.mark.parametrize("reason", ["max_tokens", "schema_enforcement_failed"])
+def test_unfinished_reply_is_an_error_and_is_not_cached(tmp_path, reason, model, text) -> None:
+    """途中で止まった応答は、エラーにして、切れた訳をキャッシュに残さないこと。"""
+    resp = SimpleNamespace(stop_reason=reason, stop_details=None,
+                           content=[SimpleNamespace(type="text", text=text)])
+    cache = Cache(str(tmp_path / "c.json"))
+    tr = Translator(_claude_with(resp, model), cache, Glossary(None))
+    with pytest.raises(TranslationError) as single:
+        tr.translate("watch out, swarm incoming", None, "ja")
+    with pytest.raises(TranslationError):
+        tr.translate_multi("watch out, swarm incoming", None, ["ja", "ko"])
+    assert cache.get(tr.scope, "watch out, swarm incoming", "auto", "ja") is None
+    # 上限で切れたときは、どの設定を直せばよいかを出す
+    assert ("DRGT_CLAUDE_MAX_TOKENS" in str(single.value)) is (reason == "max_tokens")
+
+
 def test_claude_text_blocks_are_joined() -> None:
     resp = SimpleNamespace(stop_reason="end_turn", stop_details=None,
                            content=[SimpleNamespace(type="text", text="こん"),
@@ -110,18 +137,26 @@ def test_claude_text_blocks_are_joined() -> None:
     assert _claude_with(resp).translate("hello", None, "ja")[0] == "こんにちは"
 
 
-def test_haiku_5_5_answers_in_json_even_for_one_language() -> None:
-    """Haiku 5.5 には1言語でも JSON で頼み、補足の文がチャットに出ないようにすること。"""
+@pytest.mark.parametrize("model", [
+    "claude-haiku-5-5", "claude-sonnet-5", "claude-opus-4-8", "claude-opus-5-6",
+    "claude-some-future-model",
+])
+def test_one_language_is_also_asked_in_json(model) -> None:
+    """旧世代のほかには1言語でも JSON で頼み、補足の文がチャットに出ないようにすること。"""
     asked: list[dict] = []
     resp = SimpleNamespace(stop_reason="end_turn", stop_details=None,
-                           content=[SimpleNamespace(type="text", text='{"ja": "こんにちは"}')])
-
-    def create(**kwargs):
-        asked.append(kwargs)
-        return resp
-
-    p = ClaudeProvider({"model": "claude-haiku-5-5", "api_key": "sk-test"})
-    p._client = SimpleNamespace(messages=SimpleNamespace(create=create),
-                                beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+                           content=[SimpleNamespace(type="thinking", thinking=""),
+                                    SimpleNamespace(type="text", text='{"ja": "こんにちは"}')])
+    p = _claude_with(resp, model, asked)
     assert p.translate("hello", None, "ja") == ("こんにちは", "en")
     assert asked[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_haiku_4_5_is_asked_for_plain_text_for_one_language() -> None:
+    """旧世代には、1言語なら今までどおりただの文で頼むこと。"""
+    asked: list[dict] = []
+    resp = SimpleNamespace(stop_reason="end_turn", stop_details=None,
+                           content=[SimpleNamespace(type="text", text="こんにちは")])
+    p = _claude_with(resp, "claude-haiku-4-5", asked)
+    assert p.translate("hello", None, "ja") == ("こんにちは", "en")
+    assert "output_config" not in asked[0]

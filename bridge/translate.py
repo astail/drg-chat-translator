@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+import itertools
 import json
 import logging
 import os
@@ -577,10 +578,13 @@ class ClaudeProvider(LLMProvider):
 
     def __init__(self, opts: dict, timeout: float = 6.0):
         super().__init__(opts, timeout)
-        self._warned_model = False
         # 設定の書き間違いは、翻訳のたびに 400 になる前に起動時に知らせて auto に戻す
         self.effort = self._checked_effort(self.opts.get("effort"))
         self.refusal_fallback = self._checked_fallback(self.opts.get("refusal_fallback"))
+        # 思考の分も上限に数えられるので、思考を止めて送るモデルのほかは既定値を多めにする
+        # （上限なので、上げても料金は変わらない）
+        if not self.opts.get("max_tokens") and not (self._is_legacy() or self._disables_thinking()):
+            self.max_tokens = 4096
 
     def _get_client(self):
         if self._client is not None:
@@ -603,44 +607,43 @@ class ClaudeProvider(LLMProvider):
             ) from exc
         return self._client
 
-    # モデルの世代ごとに、送れる引数が違う。新しいモデルが出たら、ここに足す。
-    # どの表にも当てはまらないモデルは旧世代として扱い、最初の1回だけ警告する。
+    # モデルの世代ごとに、送れる引数が違う。表に書くのは特別に扱う昔のモデルだけで、
+    # 表に無いモデルは新しいモデルとみなす。新しいモデルが出ても、ここを直さなくてよい。
     #
-    # 思考が常に有効で、thinking を送ると（disabled でも）400 になる。省いて送る
-    _THINKING_ALWAYS_ON = ("claude-fable-5", "claude-mythos-5")
-    # effort を受け付ける（上の2つ以外は thinking を disabled にできる）
-    _EFFORT_CAPABLE = (
-        "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
-        "claude-sonnet-5", "claude-sonnet-4-6", "claude-haiku-5-5",
-    ) + _THINKING_ALWAYS_ON
-    # effort も thinking も送らない旧世代（知っているもの）
+    # effort も thinking も fallbacks も送らない旧世代（前方一致）
     _LEGACY = (
         "claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-5", "claude-opus-4-1",
         "claude-opus-4-0", "claude-sonnet-4-0", "claude-3",
     )
-    _FALLBACK_CAPABLE = ("claude-opus-5", "claude-fable-5", "claude-mythos-5")
-
-    # effort に書ける値。xhigh は Opus 4.7 からなので、4.6 の世代は受け付けない
+    # effort に書ける値。xhigh は Opus 4.7 からなので、4.6 の世代は受け付けない（前方一致）
     _EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
     _NO_XHIGH = ("claude-opus-4-6", "claude-sonnet-4-6")
-    # thinking を disabled にできるのは effort が high 以下のときだけ（xhigh / max だと 400）
-    _DISABLE_THINKING_UP_TO_HIGH = ("claude-opus-5", "claude-haiku-5-5")
+    # 速く返すために思考を止める（thinking: disabled を送る）モデルと、そのとき使える effort。
+    # disabled は 400 で断るモデルが多い（Opus / Sonnet 5.5 以降、Fable、Mythos）が、
+    # thinking を省いて 400 になるモデルは無いので、ここに無いモデルには thinking を送らない。
+    # 完全一致で見ること（前方一致だと claude-opus-5 が claude-opus-5-6 にも当てはまる）
+    _THINKING_OFF = {
+        "claude-opus-5": ("low", "medium", "high"),
+        "claude-haiku-5-5": ("low", "medium", "high"),
+        "claude-sonnet-5": _EFFORT_LEVELS,
+    }
 
     _TRUE = ("1", "true", "yes", "on")
     _FALSE = ("0", "false", "no", "off")
 
-    def _is_modern(self) -> bool:
-        return self.model.startswith(self._EFFORT_CAPABLE)
+    def _is_legacy(self) -> bool:
+        return self.model.startswith(self._LEGACY)
 
-    def _warn_if_unknown(self) -> None:
-        if self._warned_model or self.model.startswith(self._EFFORT_CAPABLE + self._LEGACY):
-            return
-        self._warned_model = True
-        log.warning(t("p.unknown_model"), self.model)
+    def _sent_effort(self) -> str:
+        return "low" if self.effort == "auto" else self.effort
+
+    def _disables_thinking(self) -> bool:
+        """thinking: disabled を送るか。送らないモデルは、そのモデルの既定で動く。"""
+        return self._sent_effort() in self._THINKING_OFF.get(self.model, ())
 
     def effort_levels(self) -> tuple[str, ...]:
         """このモデルの effort に書ける値（auto を除く）。effort を送らないモデルなら空。"""
-        if not self._is_modern():
+        if self._is_legacy():
             return ()
         if self.model.startswith(self._NO_XHIGH):
             return tuple(v for v in self._EFFORT_LEVELS if v != "xhigh")
@@ -678,28 +681,17 @@ class ClaudeProvider(LLMProvider):
         return None
 
     def _use_fallback(self) -> bool:
+        # 代わりのモデルが無いモデルに送っても、400 にはならずそのモデルだけで動く
         if self.refusal_fallback is None:
-            return self.model.startswith(self._FALLBACK_CAPABLE)
+            return not self._is_legacy()
         return self.refusal_fallback
-
-    def _can_disable_thinking(self, effort: str) -> bool:
-        """thinking: disabled を送ってよいか。送れないときは省く（そのモデルの既定で動く）。"""
-        if self.model.startswith(self._THINKING_ALWAYS_ON):
-            return False
-        if self.model.startswith(self._DISABLE_THINKING_UP_TO_HIGH):
-            return effort in ("low", "medium", "high")
-        return True
 
     def _build_params(self, system: str, user: str,
                       json_targets: list[str] | None) -> dict:
         """messages.create に渡す引数を組み立てる。"""
-        self._warn_if_unknown()
-        modern = self._is_modern()
-        effort = "low" if self.effort == "auto" else self.effort
-
         output_config: dict = {}
-        if modern:
-            output_config["effort"] = effort
+        if not self._is_legacy():
+            output_config["effort"] = self._sent_effort()
 
         if json_targets:
             output_config["format"] = {
@@ -725,7 +717,7 @@ class ClaudeProvider(LLMProvider):
         if output_config:
             params["output_config"] = output_config
 
-        if modern and self._can_disable_thinking(effort):
+        if self._disables_thinking():
             params["thinking"] = {"type": "disabled"}
 
         if self._use_fallback():
@@ -734,8 +726,8 @@ class ClaudeProvider(LLMProvider):
         return params
 
     def translate(self, text: str, source: str | None, target: str) -> tuple[str, str]:
-        """Haiku 5.5 は訳のあとに英語の補足を付けることがあるので、1言語でも JSON で受け取る。"""
-        if not self.model.startswith("claude-haiku-5-5"):
+        """訳のあとに補足の文を付けるモデルがあるので、旧世代以外は1言語でも JSON で受け取る。"""
+        if self._is_legacy():
             return super().translate(text, source, target)
         raw = self._complete(self.system_prompt(source, [target], True), text, [target])
         out = self._parse_json(raw, [target]).get(target)
@@ -755,12 +747,18 @@ class ClaudeProvider(LLMProvider):
         except Exception as exc:  # noqa: BLE001
             raise TranslationError(t("p.api_failed", name="Claude", err=exc)) from exc
 
-        if getattr(resp, "stop_reason", None) == "refusal":
+        # 途中で止まった応答は、訳として使わない（切れた訳が画面に出て、キャッシュにも残るため）
+        reason = getattr(resp, "stop_reason", None)
+        if reason == "refusal":
             detail = ""
             details = getattr(resp, "stop_details", None)
             if details is not None:
                 detail = f" ({getattr(details, 'category', '') or ''})"
             raise TranslationError(t("p.refused", detail=detail))
+        if reason == "max_tokens":
+            raise TranslationError(t("p.cut_off", limit=params["max_tokens"]))
+        if reason == "schema_enforcement_failed":
+            raise TranslationError(t("p.schema_failed"))
 
         return "".join(
             block.text for block in resp.content if getattr(block, "type", "") == "text"
@@ -780,8 +778,11 @@ def check_claude_params() -> list[str]:
         "beta.messages.create": client.beta.messages.create,
     }
     problems: list[str] = []
-    for model in ("claude-haiku-4-5", "claude-sonnet-5", "claude-opus-5", "claude-fable-5-1"):
-        params = ClaudeProvider({"model": model})._build_params("system", "user", ["ja"])
+    # モデルは送り方の3通りから1つずつ。フォールバックの有無で呼ぶメソッドが変わるので、両方見る
+    for model, fallback in itertools.product(
+            ("claude-haiku-4-5", "claude-sonnet-5", "claude-opus-5-6"), (True, False)):
+        params = ClaudeProvider({"model": model, "refusal_fallback": fallback})._build_params(
+            "system", "user", ["ja"])
         name = "beta.messages.create" if "betas" in params else "messages.create"
         accepted = inspect.signature(methods[name]).parameters
         for key in params:

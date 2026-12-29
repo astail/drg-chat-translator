@@ -59,9 +59,11 @@ def test_skip_languages_follow_incoming_target(clean_env) -> None:
 
 def test_bad_numbers_fall_back_to_defaults(clean_env) -> None:
     """数値の書き間違いは、既定に戻して動くこと。"""
-    clean_env(DRGT_CLAUDE_MAX_TOKENS="lots", DRGT_TIMEOUT_SEC="soon")
+    clean_env(DRGT_OPENAI_MAX_TOKENS="lots", DRGT_CLAUDE_MAX_TOKENS="lots",
+              DRGT_TIMEOUT_SEC="soon")
     cfg = build_config()
-    assert cfg["providers"]["claude"]["max_tokens"] == 1024
+    assert cfg["providers"]["openai"]["max_tokens"] == 1024
+    assert cfg["providers"]["claude"]["max_tokens"] is None  # モデルに合わせて決める
     assert cfg["network"]["timeout_sec"] == 6.0
 
 
