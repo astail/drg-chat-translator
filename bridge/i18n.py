@@ -1371,20 +1371,20 @@ _M.update({
         "ru": "Перевод отклонён{detail}",
     },
     "p.cut_off": {
-        "ja": "返事が上限（{limit} トークン）に届き、途中で切れました。"
+        "ja": "応答が上限（{limit} トークン）に届き、途中で切れました。"
               "DRGT_CLAUDE_MAX_TOKENS を大きくしてください",
         "en": "The reply hit the limit ({limit} tokens) and was cut off. Raise DRGT_CLAUDE_MAX_TOKENS",
         "ko": "응답이 상한({limit} 토큰)에 도달해 중간에 잘렸습니다. DRGT_CLAUDE_MAX_TOKENS 를 늘리세요",
-        "zh": "回复达到上限（{limit} 个 token），中途被截断。请调大 DRGT_CLAUDE_MAX_TOKENS",
-        "zh-tw": "回覆達到上限（{limit} 個 token），中途被截斷。請調大 DRGT_CLAUDE_MAX_TOKENS",
+        "zh": "响应达到上限（{limit} 个 token），中途被截断。请调大 DRGT_CLAUDE_MAX_TOKENS",
+        "zh-tw": "回應達到上限（{limit} 個 token），中途被截斷。請調大 DRGT_CLAUDE_MAX_TOKENS",
         "ru": "Ответ достиг предела ({limit} токенов) и был обрезан. Увеличьте DRGT_CLAUDE_MAX_TOKENS",
     },
     "p.schema_failed": {
-        "ja": "返事が指定した JSON の形になりませんでした",
+        "ja": "指定した JSON の形に合わない応答",
         "en": "The reply did not match the requested JSON format",
         "ko": "응답이 지정한 JSON 형식과 맞지 않습니다",
-        "zh": "回复不符合指定的 JSON 格式",
-        "zh-tw": "回覆不符合指定的 JSON 格式",
+        "zh": "响应不符合指定的 JSON 格式",
+        "zh-tw": "回應不符合指定的 JSON 格式",
         "ru": "Ответ не соответствует заданному формату JSON",
     },
     "p.effort_ignored": {

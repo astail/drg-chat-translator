@@ -89,7 +89,7 @@ DEFAULTS: dict = {
         "claude": {
             "api_key": "",
             "model": "claude-haiku-4-5",
-            "max_tokens": None,         # None はモデルに合わせて決める（ClaudeProvider）
+            "max_tokens": None,  # None はモデルに合わせて決める（ClaudeProvider）
             "effort": "auto",
             "refusal_fallback": "auto",
         },
