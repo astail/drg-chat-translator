@@ -34,34 +34,77 @@ def test_temperature_is_never_sent_to_claude(model) -> None:
     assert "temperature" not in _params(model)
 
 
-def test_legacy_model_gets_no_effort_or_thinking() -> None:
-    params = _params("claude-haiku-4-5")
-    assert "thinking" not in params
-    assert "effort" not in params.get("output_config", {})
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "claude-haiku-4-5-20251001"])
+def test_params_for_the_default_model(model) -> None:
+    """既定の Haiku 4.5 には、effort も thinking も fallbacks も送らないこと。"""
+    system = [{"type": "text", "text": "system", "cache_control": {"type": "ephemeral"}}]
+    messages = [{"role": "user", "content": "<chat_line>user</chat_line>"}]
+    params = ClaudeProvider({"model": model})._build_params("system", "user", None)
+    assert params == {"model": model, "max_tokens": 1024, "system": system, "messages": messages}
+    # 複数の言語のときだけ、JSON の形を指定する
+    schema = {"type": "object", "properties": {"ja": {"type": "string"}, "ko": {"type": "string"}},
+              "required": ["ja", "ko"], "additionalProperties": False}
+    params = ClaudeProvider({"model": model})._build_params("system", "user", ["ja", "ko"])
+    assert params == {"model": model, "max_tokens": 1024, "system": system, "messages": messages,
+                      "output_config": {"format": {"type": "json_schema", "schema": schema}}}
 
 
-@pytest.mark.parametrize("model", [
-    "claude-sonnet-5", "claude-opus-5", "claude-opus-4-8", "claude-haiku-5-5",
-])
-def test_modern_model_disables_thinking_with_low_effort(model) -> None:
+@pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-5", "claude-haiku-5-5"])
+def test_thinking_is_disabled_with_low_effort(model) -> None:
     params = _params(model)
     assert params["thinking"] == {"type": "disabled"}
     assert params["output_config"]["effort"] == "low"
 
 
-@pytest.mark.parametrize("model", ["claude-fable-5", "claude-fable-5-1", "claude-mythos-5-1"])
-def test_thinking_is_omitted_where_it_cannot_be_disabled(model) -> None:
-    """Fable / Mythos は thinking を送ると 400 になるので、送らないこと（effort は送る）。"""
-    params = _params(model)
+# thinking: disabled を 400 で断るモデルと、省けば思考なしで動く 4.6〜4.8、まだ無いモデル
+NO_THINKING_PARAM = [
+    "claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6",
+    "claude-fable-5", "claude-fable-5-1", "claude-fable-5-2", "claude-mythos-5-1",
+    "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6",
+    "claude-haiku-5-6", "claude-opus-6", "claude-some-future-model",
+]
+
+
+@pytest.mark.parametrize("model", NO_THINKING_PARAM)
+def test_other_models_get_effort_only(model, caplog) -> None:
+    """ほかのモデル（知らないモデルも）には、effort だけを送って thinking を送らないこと。
+
+    disabled を送れるモデルを前方一致で見ると、claude-opus-5 が claude-opus-5-6 にも当てはまり、
+    翻訳のたびに 400 になる。
+    """
+    with caplog.at_level(logging.WARNING, logger="drgtl"):
+        params = _params(model)
     assert "thinking" not in params
     assert params["output_config"]["effort"] == "low"
+    assert not caplog.text
 
 
-@pytest.mark.parametrize("model", ["claude-opus-5", "claude-fable-5-1"])
+@pytest.mark.parametrize("model", ["claude-opus-5", "claude-sonnet-5", "claude-haiku-5-5",
+                                   *NO_THINKING_PARAM])
 def test_fallbacks_are_requested(model) -> None:
+    """旧世代のほかは、知らないモデルにもフォールバックを頼むこと。"""
     params = _params(model)
     assert params["betas"] == ["server-side-fallback-2026-07-01"]
     assert params["fallbacks"] == "default"
+
+
+@pytest.mark.parametrize("model, effort, limit", [
+    ("claude-haiku-4-5", "auto", 1024),
+    ("claude-opus-5", "auto", 1024), ("claude-sonnet-5", "max", 1024),
+    ("claude-opus-5", "xhigh", 4096), ("claude-haiku-5-5", "max", 4096),
+    ("claude-opus-5-6", "auto", 4096), ("claude-sonnet-5-6", "auto", 4096),
+    ("claude-fable-5-1", "auto", 4096), ("claude-some-future-model", "auto", 4096),
+])
+def test_max_tokens_leaves_room_for_thinking(clean_env, model, effort, limit) -> None:
+    """max_tokens は、書いてあればその値、無ければ思考を止めないときだけ多めにすること。"""
+    from drg_bridge import build_config
+
+    clean_env(DRGT_CLAUDE_MODEL=model, DRGT_CLAUDE_EFFORT=effort)
+    opts = build_config()["providers"]["claude"]
+    assert ClaudeProvider(opts)._build_params("s", "u", None)["max_tokens"] == limit
+    clean_env(DRGT_CLAUDE_MODEL=model, DRGT_CLAUDE_EFFORT=effort, DRGT_CLAUDE_MAX_TOKENS="2000")
+    opts = build_config()["providers"]["claude"]
+    assert ClaudeProvider(opts)._build_params("s", "u", None)["max_tokens"] == 2000
 
 
 def _with(model: str, **opts) -> dict:
@@ -120,6 +163,7 @@ def test_unusable_effort_warns_and_uses_auto(model, effort, caplog) -> None:
 @pytest.mark.parametrize("model, effort", [
     ("claude-opus-5", "max"), ("claude-opus-5", "xhigh"),
     ("claude-sonnet-5", "xhigh"), ("claude-opus-4-8", "max"), ("claude-opus-4-6", "max"),
+    ("claude-opus-5-6", "medium"), ("claude-some-future-model", "xhigh"),
 ])
 def test_valid_effort_is_sent_as_written(model, effort) -> None:
     assert _with(model, effort=effort.upper())["output_config"]["effort"] == effort
@@ -141,9 +185,8 @@ def test_chat_line_is_marked_as_the_text_to_translate() -> None:
     assert content == "<chat_line>user</chat_line>"
 
 
-@pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-4-8"])
-def test_other_models_disable_thinking_at_any_effort(model) -> None:
-    assert _with(model, effort="max")["thinking"] == {"type": "disabled"}
+def test_sonnet_5_disables_thinking_at_any_effort() -> None:
+    assert _with("claude-sonnet-5", effort="max")["thinking"] == {"type": "disabled"}
 
 
 def test_effort_on_legacy_model_is_ignored_with_a_warning(caplog) -> None:
@@ -151,16 +194,6 @@ def test_effort_on_legacy_model_is_ignored_with_a_warning(caplog) -> None:
         params = _with("claude-haiku-4-5", effort="medium")
     assert "claude-haiku-4-5" in caplog.text
     assert "effort" not in params.get("output_config", {})
-
-
-def test_unknown_model_warns_once(caplog) -> None:
-    """知らないモデルは旧世代として扱い、最初の1回だけ警告すること。"""
-    p = ClaudeProvider({"model": "claude-some-future-model"})
-    with caplog.at_level(logging.WARNING, logger="drgtl"):
-        first = p._build_params("s", "u", None)
-        p._build_params("s", "u", None)
-    assert caplog.text.count("claude-some-future-model") == 1
-    assert "thinking" not in first
 
 
 class _Rejected(Exception):

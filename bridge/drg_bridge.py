@@ -89,7 +89,7 @@ DEFAULTS: dict = {
         "claude": {
             "api_key": "",
             "model": "claude-haiku-4-5",
-            "max_tokens": 1024,
+            "max_tokens": None,  # None はモデルに合わせて決める（ClaudeProvider）
             "effort": "auto",
             "refusal_fallback": "auto",
         },
@@ -212,11 +212,15 @@ def _bool(key: str, default: bool) -> bool:
     return v.strip().lower() in ("1", "true", "yes", "on")
 
 
-def _int(key: str, default: int) -> int:
+def _int(key: str, default: int | None) -> int | None:
+    """整数の設定。default が None なら、書いていないときに None（使う側が決める）を返す。"""
+    v = _str(key, "")
+    if not v:
+        return default
     try:
-        return int(_str(key, str(default)))
+        return int(v)
     except ValueError:
-        log.warning(t("b.config.not_int"), key, default)
+        log.warning(t("b.config.not_int"), key, "auto" if default is None else default)
         return default
 
 

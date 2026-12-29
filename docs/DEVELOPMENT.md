@@ -296,13 +296,29 @@ lua5.4 tools/util_test.lua                 # UE4SS の版ごとのループの�
 - `settings.ini` は `.gitignore` 済みなので、APIキーがリポジトリに入ることはありません。
 - APIキー以外に `DRGT_` が付いているのは、`LOG_LEVEL` や `MAX_WORKERS` のような
   一般的な名前が他のツールの環境変数と衝突するのを避けるためです。
-- Claude はモデルによって使えるパラメータが違う（`effort` と `thinking` を
-  受け付けるのは新しい世代だけ）ため、指定したモデルに合わせて自動で送り分けます。
+- Claude はモデルによって使えるパラメータが違うため、指定したモデルに合わせて自動で
+  送り分けます（`bridge/translate.py` の `ClaudeProvider`）。`DRGT_CLAUDE_EFFORT` と
+  `DRGT_CLAUDE_REFUSAL_FALLBACK` の `auto` はこのためのものです。
   `temperature` はどのモデルにも送りません（0.5.7 でやめた）。
-  `DRGT_CLAUDE_EFFORT` と `DRGT_CLAUDE_REFUSAL_FALLBACK` の `auto` はこのためのものです。
-  モデルが受け付けない値（書き間違い、4.6 世代への `xhigh` など）は起動時に警告して
-  `auto` に戻します。Claude Opus 5 は effort が `xhigh` / `max` のとき `thinking` を
-  disabled にできないので、そのときだけ `thinking` を送りません（`ClaudeProvider` の表）。
+
+  | モデル | `effort` | `thinking` | `fallbacks` |
+  |---|---|---|---|
+  | 旧世代（Haiku 4.5 など。`_LEGACY` の表） | 送らない | 送らない | 送らない |
+  | `claude-opus-5` / `claude-sonnet-5` / `claude-haiku-5-5`（`_THINKING_OFF` の表） | `low` | `disabled` | `default` |
+  | それ以外すべて（知らないモデルも） | `low` | 送らない | `default` |
+
+  - `effort` と `fallbacks` の列は、設定が `auto` のときの値です。
+  - **新しいモデルが出ても、コードを直す必要はありません。** 表に無い名前は新しいモデルと
+    みなします。`thinking` を省いて 400 になるモデルは無く、`disabled` は 400 で断るモデルが
+    多い（Opus / Sonnet 5.5 以降、Fable、Mythos）ので、`disabled` を送るのは、送れると
+    分かっているモデルだけです。名前は完全一致で見ます。
+  - Opus 5 と Haiku 5.5 は、effort が `xhigh` / `max` だと `disabled` も断るので、
+    そのときは `thinking` を送りません。
+  - 思考の分も `max_tokens` に数えられるので、`DRGT_CLAUDE_MAX_TOKENS` を書いていないときの
+    上限は、旧世代と `disabled` を送るときが 1024、それ以外が 4096 です。
+  - モデルが受け付けない effort（書き間違い、4.6 世代への `xhigh` など）は、起動時に
+    警告して `auto` に戻します。
+  - 旧世代以外には、1言語の翻訳も JSON で頼みます（訳のあとに補足の文を付けるモデルがあるため）。
 - Claude のシステムプロンプトにはキャッシュの印（`cache_control`）を付けています。いまのプロンプトは
   約1,300トークンで、最小の長さに届く Sonnet 5 / Opus 5 などでは続けて翻訳するとその部分が1割の
   料金になり、届かない Haiku 4.5（最小 4,096）では何も起きません。キャッシュは5分使われないと
