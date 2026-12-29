@@ -115,12 +115,11 @@ check(logged_line("bridge version = ") ~= nil,
 if role == "client" then
     print("-- 名前が分からないうちの取り違え --")
 
-    -- 自分（Kiyo）が打つと送信フックだけ先に発火し、戻りはサーバを一周してから届く。
+    -- 自分（Kiyo）が打つと送信の合図だけ先に届き、戻りはサーバを一周してから届く。
     -- その間に他の隊員（Karl）の発言が先に届いても、Karl を自分と取り違えないこと
     local sent_before, disp_before = #mock.sent, #mock.displayed
-    local h = mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"]
-    h.pre(mock.Param(mock.pc), mock.Param(mock.FString("Kiyo")),
-          mock.Param(mock.FString("了解です")), mock.Param(0))
+    local h = mock.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"]
+    h.pre(mock.Param(mock.make_player_state(mock.pc, nil)))
     mock.receive("Karl", "watch out, left side")
     mock.receive("Kiyo", "了解です")
     wait_until(function() return #mock.displayed > disp_before end)
@@ -434,7 +433,7 @@ do
         return real_remove(t, i)
     end
     -- 戻りの来ない合図を1つ立て、期限（5秒）が切れるまで回す
-    mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"].pre(mock.Param(mock.pc))
+    mock.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"].pre(mock.Param(mock.pc.PlayerState))
     for _ = 1, 70 do
         in_loop = true
         for _, l in ipairs(mock.loops) do l.fn() end

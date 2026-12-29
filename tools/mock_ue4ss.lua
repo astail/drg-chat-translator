@@ -75,6 +75,11 @@ function M.make_world(opts)
 
     local players = {}
     for i = 1, (opts.players or 1) do players[i] = make_obj({ __name = "PlayerState_" .. i }) end
+    -- names を渡すと、部屋にいる隊員の名前まで読める。渡さなければ、名前を読めないゲームを模す
+    if opts.names then
+        players = {}
+        for i, name in ipairs(opts.names) do players[i] = M.make_player_state(nil, name) end
+    end
 
     local gs = make_obj({ __name = "FSDGameState_0", PlayerArray = players })
     function gs:HasAuthority() return opts.is_host == true end
@@ -163,8 +168,9 @@ function M.receive(sender, text, msg_type)
     h.pre(Param(M.gs), Param(msg))
 end
 
---- 自分がチャットを送信する（戻り値: 実際に送信された本文）
+--- 自分がチャット欄から送信する（戻り値: 実際に送信された本文）
 function M.send(sender, text, sender_type)
+    M.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"].pre(Param(M.pc.PlayerState))
     local h = M.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"]
     assert(h and h.pre, "Server_NewMessage の hook が登録されていない")
     local p_sender = Param(FString(sender))

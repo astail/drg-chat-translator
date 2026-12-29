@@ -46,7 +46,10 @@ local State = {
     seen_senders   = {},
     last_alive_at  = 0,
     local_sends    = {},
-    chat_box_cue   = false,
+    -- GetChatSenderType のフックを登録できたか。できていれば、送信の合図はそちらだけで取る
+    chat_box_hooked = false,
+    -- 診断用の SIMSAY で発言させた名前。部屋にいなくても隊員として扱う
+    sim_names      = {},
     display_ok     = nil,
     display_reason = "",
     relay_queue    = {},
@@ -159,6 +162,38 @@ local function player_count()
     end
     if ok2 and type(n) == "number" then return n end
     return -1
+end
+
+--- 部屋にいる隊員の名前の一覧。1人でも読めない人がいれば nil を返す。
+--- gs は、フックの Context で渡された（今まさに関数を呼ばれている）GameState を使う。
+--- ⚠ 名前は GetPlayerName() では読まない。UE4SS v3.0.1 では、関数が返した文字列を読むと落ちる
+local function dwarf_names(gs)
+    local ok, names = pcall(function()
+        local players = gs.PlayerArray
+        local count = #players
+        if count < 1 then return nil end
+        local found = {}
+        for i = 1, count do
+            local state = players[i]
+            if not is_valid(state) then return nil end
+            local name = U.trim(state.PlayerNamePrivate:ToString())
+            if name == "" then return nil end
+            found[name] = true
+        end
+        return found
+    end)
+    return ok and names or nil
+end
+
+--- 人の発言か。チャット欄から打つと、送信者名は必ずその隊員の名前になる。ほかの MOD は
+--- Server_NewMessage に好きな送信者名を渡せるので、部屋にいない名前なら MOD の発言とみなす。
+--- 一覧を読めないときは、人の発言を捨てないように true を返す。
+--- MOD が隊員の名前で送った行は、受け取る側では見分けられない
+local function is_dwarf(gs, sender)
+    local names = dwarf_names(gs)
+    if names == nil then return true end
+    sender = U.trim(sender)
+    return names[sender] == true or State.sim_names[sender] == true
 end
 
 --- 自分の名前。キャッシュを読むだけで UObject には触らない。
@@ -309,7 +344,7 @@ local function take_own_echo(sender, text)
     return false
 end
 
---- 自分が打った合図（on_outgoing）が残っていれば、古いものから1つ消費して true を返す。
+--- 自分が打った合図（on_chat_box_send）が残っていれば、古いものから1つ消費して true を返す。
 local function take_local_send()
     while #State.local_sends > 0 do
         local at = table.remove(State.local_sends, 1)
@@ -455,7 +490,7 @@ local function request_incoming(sender, text)
 end
 
 --- 名前が分かっているときの振り分け。自分の名前の発言は、実際に自分が打った合図
---- （on_outgoing）が残っているときだけ自分の発言とみなす。名前だけで決めると、
+--- （on_chat_box_send）が残っているときだけ自分の発言とみなす。名前だけで決めると、
 --- 同じ名前の隊員の発言まで自分の発言として訳して送ってしまう
 local function route_message(sender, text)
     local me = get_player_name()
@@ -542,6 +577,11 @@ local function on_incoming(Context, MsgParam)
             U.dbg("already a translation, not translating: %s", text)
             return
         end
+        if mtype == 0 and not is_dwarf(Context:get(), sender) then
+            U.log_once("not a dwarf: " .. sender, "Ignoring chat lines from %q: no dwarf here has "
+                  .. "that name, so another mod is probably posting them", sender)
+            return
+        end
         if sender ~= "" then
             State.seen_senders[sender] = State.now + SEEN_SENDER_TTL_MS
         end
@@ -591,9 +631,11 @@ local function on_chat_box_send(Context)
         if name ~= get_player_name() then learn_name(name) end
     end
     State.local_sends[#State.local_sends + 1] = State.now
-    State.chat_box_cue = true
 end
 
+--- 自分の PC から発言が送られた（発火するのはホストのときだけ）。ほかの MOD が送った行でも
+--- 発火するので、ふだんは「自分が打った」合図にしない。合図にするのは、チャット欄のほうの
+--- フック（on_chat_box_send）を登録できなかったときだけ。
 --- ⚠ このフックでは FString 引数(Sender/Text)に絶対に触らないこと。
 local function on_outgoing(Context)
     if State.sending then return end
@@ -603,11 +645,7 @@ local function on_outgoing(Context)
         local pc = Context:get()
         if not is_local_controller(pc) then return end
         State.pc = pc
-        -- ホストでは1回の送信で両方のフックが発火するので、合図は1つだけにする
-        if State.chat_box_cue then
-            State.chat_box_cue = false
-            return
-        end
+        if State.chat_box_hooked then return end
         State.local_sends[#State.local_sends + 1] = State.now
     end)
 
@@ -674,7 +712,8 @@ IPC.on("DIAG", function()
     end)
 end)
 
---- 診断用。Server_NewMessage を「自分で呼んだ」印を付けずに叩くので、実際にチャットを打ったときと同じ経路(on_outgoing)を通る。
+--- 診断用。Server_NewMessage を「自分で呼んだ」印を付けずに叩く。自分の名前なら自分が打った合図も
+--- 立て、ほかの名前なら隊員とみなすので、チャット欄から打ったときと同じように訳される。
 IPC.on("SIMSAY", function(fields)
     local text = fields[2] or ""
     if text == "" then return end
@@ -687,6 +726,11 @@ IPC.on("SIMSAY", function(fields)
             return
         end
         U.log("SIMSAY: sender=%q text=%q", sender, text)
+        if sender == get_player_name() then
+            State.local_sends[#State.local_sends + 1] = State.now
+        else
+            State.sim_names[U.trim(sender)] = true
+        end
         local ok, err = pcall(function()
             pc:Server_NewMessage(sender, text, 0)
         end)
@@ -721,7 +765,8 @@ local function init()
 
     safe_hook("/Script/FSD.FSDGameState:ClientNewMessage", on_incoming)
     safe_hook("/Script/FSD.FSDPlayerController:Server_NewMessage", on_outgoing)
-    safe_hook("/Script/FSD.FSDPlayerState:GetChatSenderType", on_chat_box_send)
+    State.chat_box_hooked =
+        safe_hook("/Script/FSD.FSDPlayerState:GetChatSenderType", on_chat_box_send)
 
     if type(RegisterKeyBind) == "function" and Key and Cfg.hotkey and Key[Cfg.hotkey.toggle] then
         RegisterKeyBind(Key[Cfg.hotkey.toggle], function()

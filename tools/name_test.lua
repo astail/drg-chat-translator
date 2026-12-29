@@ -1,4 +1,4 @@
--- 自分の名前の決め方のテスト。通信（ipc.lua）は偽物に差し替えるので、bridge は要らない。
+-- 自分の名前の決め方と、ほかの MOD の発言の見分け方のテスト。通信（ipc.lua）は偽物に差し替えるので、bridge は要らない。
 --
 --   lua5.4 tools/name_test.lua
 --
@@ -22,9 +22,18 @@ local function check(cond, label, detail)
 end
 
 --- MOD を読み込み直して、最初の状態から始める。readable が偽なら、名前を読めないゲームを模す
-local function start(is_host, readable)
+--- names は部屋にいる隊員の名前（渡さなければ、一覧の名前を読めないゲームを模す）。
+--- no_chat_box なら、チャット欄のフック（GetChatSenderType）を登録できない
+local function start(is_host, readable, names, no_chat_box)
     mock.hooks, mock.loops, mock.sent, mock.displayed = {}, {}, {}, {}
-    mock.make_world({ player_name = "Kiyo", is_host = is_host, players = 1 + #TEAM })
+    mock.make_world({ player_name = "Kiyo", is_host = is_host, players = 1 + #TEAM, names = names })
+    local register = RegisterHook
+    if no_chat_box then
+        RegisterHook = function(path, ...)
+            if path == GET_SENDER_TYPE then error("no such function") end
+            return register(path, ...)
+        end
+    end
     local g = { requests = {}, names = {} }
     local noop = function() end
     package.loaded["ipc"] = setmetatable({
@@ -33,6 +42,7 @@ local function start(is_host, readable)
         send = function(kind, value) if kind == "NAME" then g.names[#g.names + 1] = value end end,
     }, { __index = function() return noop end })
     dofile(here .. "/../mod/DRGTranslate/Scripts/main.lua")
+    RegisterHook = register
 
     --- ゲームが、その PlayerState に対して GetChatSenderType を呼ぶ
     local function call(owner, name)
@@ -131,6 +141,46 @@ for _, role in ipairs({ "client", "host" }) do
     g.wait(3)
     got = g.got()
     check(got == "out:Kiyo:了解です", "そのとき、ほかの人の MOD が送った訳の行が先に届いても、自分の名前を決められる", got)
+
+    -- ほかの MOD の発言
+    local room = { "Kiyo", "Karl", "Molly" }
+    g = start(is_host, true, room)
+    g.enter_lobby()
+    g.wait(6)
+    mock.receive("100% Bot", "buy a beer")
+    mock.receive("", "buy a beer")
+    mock.receive("Karl", "swarm incoming")
+    got = g.got()
+    check(got == "in:Karl:swarm incoming", "部屋にいない名前の発言（ほかの MOD）は訳さず、隊員の発言は訳す", got)
+    mock.gs.PlayerArray[4] = mock.make_player_state(nil, "Bosco")
+    mock.receive("Bosco", "hi")
+    got = g.got()
+    check(got == "in:Bosco:hi", "あとから入ってきた隊員の発言も訳す", got)
+    mock.gs.PlayerArray[5] = mock.make_player_state(nil, "")
+    mock.receive("Lootbug", "hello")
+    got = g.got()
+    check(got == "in:Lootbug:hello", "名前の読めない隊員がいるあいだは、知らない名前の発言も捨てない", got)
+
+    g = start(is_host, true, room)
+    g.enter_lobby()
+    g.wait(6)
+    -- 自分の PC の MOD が自分の名前で送る。チャット欄を通らないので GetChatSenderType は呼ばれない
+    if is_host then mock.hooks[SERVER].pre(mock.Param(mock.pc)) end
+    mock.receive("Kiyo", "ビールを買おう")
+    got = g.got()
+    check(got == "", "自分の PC のほかの MOD が自分の名前で送った行を、自分の発言として訳さない", got)
+    g.type("了解です")
+    got = g.got()
+    check(got == "out:Kiyo:了解です", "そのあと自分がチャット欄から打った発言は訳す", got)
+
+    if is_host then
+        g = start(is_host, true, room, true)
+        mock.hooks[SERVER].pre(mock.Param(mock.pc))
+        mock.receive("Kiyo", "了解です")
+        g.wait(3)
+        got = g.got()
+        check(got == "out:Kiyo:了解です", "チャット欄のフックを登録できないときは、送信のフックを合図にする", got)
+    end
 end
 
 print()
