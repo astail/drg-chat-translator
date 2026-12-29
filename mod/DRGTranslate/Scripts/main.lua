@@ -19,6 +19,9 @@ local IPC = require("ipc")
 local MOD_VERSION = "0.8.6"
 local LOCAL_SEND_WINDOW_MS = 5000
 local OWN_ECHO_TTL_MS = 30000
+-- ホストのとき、チャット欄の合図（GetChatSenderType）から送信（Server_NewMessage）までの間。
+-- チャット欄は続けて呼ぶので、ふつうは 0。あいだにポーリングが1回入っても取りこぼさないだけにする
+local CHAT_BOX_SEND_MS = 100
 -- 中継行で訳と訳の間に入る区切り。bridge の DRGT_RELAY_SEPARATOR の既定値と同じ
 local RELAY_SEPARATOR = " / "
 -- MOD が送る訳の行（自分の発言の訳と中継行）の末尾に付ける印。画面には出ない文字
@@ -48,6 +51,8 @@ local State = {
     local_sends    = {},
     -- GetChatSenderType のフックを登録できたか。できていれば、送信の合図はそちらだけで取る
     chat_box_hooked = false,
+    -- ホストのとき、自分の GetChatSenderType が最後に呼ばれた時刻（送信のフックが続けば合図にする）
+    chat_box_at    = nil,
     -- 診断用の SIMSAY で発言させた名前。部屋にいなくても隊員として扱う
     sim_names      = {},
     display_ok     = nil,
@@ -185,15 +190,21 @@ local function dwarf_names(gs)
     return ok and names or nil
 end
 
---- 人の発言か。チャット欄から打つと、送信者名は必ずその隊員の名前になる。ほかの MOD は
+--- 人の発言か。チャット欄から打つと、送信者名はその隊員の名前になる。ほかの MOD は
 --- Server_NewMessage に好きな送信者名を渡せるので、部屋にいない名前なら MOD の発言とみなす。
+--- 名前を飾る MOD（"[Lv100] Karl" など）を使う人の発言を捨てないように、隊員の名前を含んでいれば
+--- よい。短い名前はほかの言葉に紛れるので、完全に同じときだけ
 --- 一覧を読めないときは、人の発言を捨てないように true を返す。
 --- MOD が隊員の名前で送った行は、受け取る側では見分けられない
 local function is_dwarf(gs, sender)
     local names = dwarf_names(gs)
     if names == nil then return true end
     sender = U.trim(sender)
-    return names[sender] == true or State.sim_names[sender] == true
+    if names[sender] or State.sim_names[sender] then return true end
+    for name in pairs(names) do
+        if U.utf8_len(name) >= 3 and sender:find(name, 1, true) then return true end
+    end
+    return false
 end
 
 --- 自分の名前。キャッシュを読むだけで UObject には触らない。
@@ -615,11 +626,13 @@ end
 ---
 --- ゲームは、名札（宇宙リグの隊員の表示・Tab の一覧）を作るときにも、そこに出す隊員それぞれの
 --- PlayerState に対してこれを呼ぶ。区別しないと、そのあとに話した隊員を自分と取り違えるので、
---- 他の隊員の分は無視する。自分の名前もここで読む。PlayerState は今まさに関数を呼ばれているので、
+--- 他の隊員の分は無視する。自分の名札でも呼ばれるので、ホストでは、すぐあとに送信のフック
+--- （on_outgoing）が続いたときだけ合図にする。クライアントでは送信のフックが発火せず見分けられない。
+--- 自分の名前もここで読む（翻訳が OFF のあいだも。名前が無いと、オーバーレイから打った文が
+--- 空の送信者名で届き、相手の MOD に捨てられる）。PlayerState は今まさに関数を呼ばれているので、
 --- 辿って探したものと違って、消えている心配が無い。
 --- ⚠ 名前は GetPlayerName() では読まない。UE4SS v3.0.1 では、関数が返した文字列を読むと落ちる
 local function on_chat_box_send(Context)
-    if not State.enabled then return end
     local ok, name = pcall(function()
         local state = Context:get()
         -- 持ち主は、他の隊員の分だと、クライアントでは無く、ホストでは自分の PC で操作していない
@@ -630,12 +643,17 @@ local function on_chat_box_send(Context)
         if name == "" then return end
         if name ~= get_player_name() then learn_name(name) end
     end
+    if not State.enabled then return end
+    if is_host() then
+        State.chat_box_at = State.now
+        return
+    end
     State.local_sends[#State.local_sends + 1] = State.now
 end
 
 --- 自分の PC から発言が送られた（発火するのはホストのときだけ）。ほかの MOD が送った行でも
---- 発火するので、ふだんは「自分が打った」合図にしない。合図にするのは、チャット欄のほうの
---- フック（on_chat_box_send）を登録できなかったときだけ。
+--- 発火するので、チャット欄のフック（on_chat_box_send）の直後のときだけ「自分が打った」合図にする。
+--- そのフックを登録できなかったときは、いつも合図にする。
 --- ⚠ このフックでは FString 引数(Sender/Text)に絶対に触らないこと。
 local function on_outgoing(Context)
     if State.sending then return end
@@ -645,7 +663,11 @@ local function on_outgoing(Context)
         local pc = Context:get()
         if not is_local_controller(pc) then return end
         State.pc = pc
-        if State.chat_box_hooked then return end
+        if State.chat_box_hooked then
+            local at = State.chat_box_at
+            State.chat_box_at = nil
+            if at == nil or State.now - at > CHAT_BOX_SEND_MS then return end
+        end
         State.local_sends[#State.local_sends + 1] = State.now
     end)
 

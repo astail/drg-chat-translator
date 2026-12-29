@@ -173,7 +173,39 @@ for _, role in ipairs({ "client", "host" }) do
     got = g.got()
     check(got == "out:Kiyo:了解です", "そのあと自分がチャット欄から打った発言は訳す", got)
 
+    for _, sender in ipairs({ "[Lv100] Karl", "Karl~nya" }) do mock.receive(sender, "need ammo") end
+    got = g.got()
+    check(got == "in:[Lv100] Karl:need ammo | in:Karl~nya:need ammo", "名前を飾る MOD を使う隊員の発言は訳す", got)
+    g = start(is_host, true, { "Kiyo", "Bo" })
+    mock.receive("Bot", "buy a beer")
+    mock.receive("Bo", "hi")
+    got = g.got()
+    check(got == "in:Bo:hi", "短い名前は、完全に同じときだけ隊員とみなす", got)
+
+    -- 翻訳が OFF のあいだに入室しても、自分の名前は覚える
+    g = start(is_host, true, room)
+    mock.keybinds["F9"]()
+    g.enter_lobby()
+    g.type("了解です")
+    got = g.got()
+    check(got == "" and g.learned() == "Kiyo", "OFF のあいだも名前は覚え、発言は訳さない", got .. " / " .. g.learned())
+    mock.keybinds["F9"]()
+    mock.receive("Kiyo", "OFF のあいだの発言")
+    got = g.got()
+    check(got == "", "OFF のあいだに打った合図は、ON に戻しても残らない", got)
+
     if is_host then
+        -- 自分の名札が作られた直後に、自分の PC の MOD が自分の名前で送る（入室時のあいさつなど）
+        g = start(is_host, true, room)
+        for _, show in ipairs({ g.enter_lobby, g.press_tab }) do
+            show()
+            g.wait(1)
+            mock.hooks[SERVER].pre(mock.Param(mock.pc))
+            mock.receive("Kiyo", "こんにちは")
+        end
+        got = g.got()
+        check(got == "", "ホストでは、名札や Tab の一覧の直後でも、MOD の行を自分の発言としない", got)
+
         g = start(is_host, true, room, true)
         mock.hooks[SERVER].pre(mock.Param(mock.pc))
         mock.receive("Kiyo", "了解です")

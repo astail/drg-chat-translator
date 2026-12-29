@@ -434,6 +434,9 @@ do
     end
     -- 戻りの来ない合図を1つ立て、期限（5秒）が切れるまで回す
     mock.hooks["/Script/FSD.FSDPlayerState:GetChatSenderType"].pre(mock.Param(mock.pc.PlayerState))
+    if role == "host" then
+        mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"].pre(mock.Param(mock.pc))
+    end
     for _ = 1, 70 do
         in_loop = true
         for _, l in ipairs(mock.loops) do l.fn() end

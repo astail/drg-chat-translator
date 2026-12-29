@@ -93,8 +93,40 @@ def test_different_texts_do_not_wait_for_each_other(tmp_path) -> None:
     assert peak == 2
 
 
-def test_no_waiting_without_the_cache(tmp_path) -> None:
-    """キャッシュを切っていると、待っても訳は載らない。今までどおり同時に頼む。"""
+def test_missing_language_is_not_asked_again_by_those_waiting(tmp_path) -> None:
+    """訳の一部が返らないとキャッシュに載らないが、待っていた分が頼み直さないこと。"""
+    provider = SlowProvider()
+    real = provider.translate_multi
+    provider.translate_multi = lambda *args: {"ja": real(*args)["ja"]}
+    results = at_once(tmp_path, provider, ["buy a beer"] * 4, multi=True)
+    assert results == [{"ja": "[ja]buy a beer"}] * 4
+    assert provider.calls == ["buy a beer"]
+
+
+def test_cached_language_does_not_wait_for_another(tmp_path) -> None:
+    """同じ文のほかの言語を頼んでいる最中でも、キャッシュにある訳はすぐ返すこと。"""
+    provider = SlowProvider()
+    tr = Translator(provider, Cache(str(tmp_path / "c.json")), Glossary(None))
+    tr.translate("hi", None, "ja")
+    asked, release = threading.Event(), threading.Event()
+
+    def blocked(text, source, target):
+        asked.set()
+        release.wait(5)
+        return "안녕", "en"
+
+    provider.translate = blocked
+    with ThreadPoolExecutor(2) as pool:
+        korean = pool.submit(tr.translate, "hi", None, "ko")
+        try:
+            assert asked.wait(5)
+            assert pool.submit(tr.translate, "hi", None, "ja").result(2)[0] == "[ja]hi"
+        finally:
+            release.set()
+        assert korean.result(5)[0] == "안녕"
+
+
+def test_shared_even_without_the_cache(tmp_path) -> None:
     provider = SlowProvider()
     at_once(tmp_path, provider, ["buy a beer"] * 3, cache=False)
-    assert len(provider.calls) == 3
+    assert provider.calls == ["buy a beer"]
