@@ -1153,6 +1153,7 @@ def run_selftest(bridge: Bridge) -> int:
             seen[key] = fields
 
     bridge.stop()
+    t.join(timeout=3)  # 後始末（bridge.alive を消す・ロックを外す）が済むまで待つ
     ok = True
     print("\n--- selftest results ---")
     for key in ("HELLO", "1", "2", "3", "4", "5", "6", "7", "8", "9"):
