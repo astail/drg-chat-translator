@@ -329,6 +329,7 @@ The main options are below. Every option is explained inside `settings.ini` itse
 | `DRGT_RELAY_MAX_LINE_CHARS` | Character limit for one relayed line. Default `0` (everything on one line) |
 | `DRGT_INCOMING_FORMAT` | How a translation is shown. `{sender}` `{text}` `{lang}` `{original}` work |
 | `DRGT_INCOMING_SKIP_LANGUAGES` | Languages that get no translation in your own chat. Defaults to the same as `DRGT_INCOMING_TARGET` (host relay works regardless of this) |
+| `DRGT_INCOMING_REPEAT_WINDOW_SEC` | A line the same dwarf sent again within this many seconds is not translated or relayed (for mods that spam). Default `10`, `0` turns it off |
 | `DRGT_CACHE_ENABLED` | Whether to store translations |
 | `DRGT_OVERLAY_ENABLED` | A small window, as a backup when in-game display does not work |
 | `DRGT_OVERLAY_HIDE_AFTER` | Seconds before the small window hides. Default `12`, `0` keeps it visible |

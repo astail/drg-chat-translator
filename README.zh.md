@@ -293,6 +293,7 @@ OPENAI_API_KEY=sk-...
 | `DRGT_RELAY_MAX_LINE_CHARS` | 转发单行的字数上限。默认 `0`（全部合并成一行） |
 | `DRGT_INCOMING_FORMAT` | 显示格式。可以使用 `{sender}` `{text}` `{lang}` `{original}` |
 | `DRGT_INCOMING_SKIP_LANGUAGES` | 这些语言不在你的聊天里显示译文。默认与 `DRGT_INCOMING_TARGET` 相同（房主转发不受此设置影响） |
+| `DRGT_INCOMING_REPEAT_WINDOW_SEC` | 同一玩家在这么多秒内重复发送的相同消息不再翻译和转发（应对刷屏的模组）。默认 `10`，`0` 为关闭 |
 | `DRGT_CACHE_ENABLED` | 是否保存翻译结果 |
 | `DRGT_OVERLAY_ENABLED` | 游戏内显示不可用时作为保险的小窗 |
 | `DRGT_OVERLAY_HIDE_AFTER` | 小窗收起前的秒数。默认 `12`，`0` 为一直显示 |

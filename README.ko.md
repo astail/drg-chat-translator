@@ -311,6 +311,7 @@ OPENAI_API_KEY=sk-...
 | `DRGT_RELAY_MAX_LINE_CHARS` | 중계 한 줄의 글자 수 상한. 기본값 `0`(전부 한 줄) |
 | `DRGT_INCOMING_FORMAT` | 표시 형식. `{sender}` `{text}` `{lang}` `{original}` 을 쓸 수 있습니다 |
 | `DRGT_INCOMING_SKIP_LANGUAGES` | 이 언어는 내 채팅에 번역을 내보내지 않음. 기본값은 `DRGT_INCOMING_TARGET` 과 동일(호스트 중계는 이 설정과 무관하게 동작합니다) |
+| `DRGT_INCOMING_REPEAT_WINDOW_SEC` | 같은 사람이 같은 말을 이 시간(초) 안에 또 보내면 번역도 중계도 하지 않음 (도배하는 모드 대책). 기본 `10`, `0` 이면 끔 |
 | `DRGT_CACHE_ENABLED` | 번역 결과를 저장할지 |
 | `DRGT_OVERLAY_ENABLED` | 게임 내 표시가 안 될 때의 보험이 되는 작은 창 |
 | `DRGT_OVERLAY_HIDE_AFTER` | 작은 창이 사라지기까지의 초. 기본값 `12`, `0` 이면 계속 표시 |
