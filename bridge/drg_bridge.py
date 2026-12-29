@@ -897,7 +897,7 @@ class Bridge:
                 return
             translated = self.translate_outgoing(text)
             if translated:
-                self.ipc.write("SAY", translated)
+                self.ipc.write("SAY", translated, "1")
                 self.show_on_overlay("out", translated)
             else:
                 self.show_on_overlay("sys", t("o.not_translated"))
@@ -1153,6 +1153,7 @@ def run_selftest(bridge: Bridge) -> int:
             seen[key] = fields
 
     bridge.stop()
+    t.join(timeout=3)  # 後始末（bridge.alive を消す・ロックを外す）が済むまで待つ
     ok = True
     print("\n--- selftest results ---")
     for key in ("HELLO", "1", "2", "3", "4", "5", "6", "7", "8", "9"):

@@ -46,9 +46,9 @@ M.host_relay = {
     -- "self"     : send under your own (the host's) name
     -- "original" : send under the original speaker's name. It looks more
     --              natural, but the server may overwrite the name. The
-    --              speaker's name also disappears from the text, so other
-    --              dwarves running this mod can no longer tell it is a relay
-    --              line (they end up seeing the translation twice)
+    --              speaker's name also disappears from the text, so dwarves
+    --              running v0.8.5 or older of this mod can no longer tell it
+    --              is a relay line (they end up seeing the translation twice)
     sender = "self",
 
     -- "chat"    : send as a normal chat message (same path as your own

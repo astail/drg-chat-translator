@@ -45,6 +45,9 @@ jobs:
       - name: MOD が自分の名前を覚える動き（bridge 不要）
         run: lua5.4 tools/name_test.lua
 
+      - name: 同じ部屋に DRGTranslate を使う人が2人いるとき（bridge 不要）
+        run: lua5.4 tools/duo_test.lua
+
       - name: install.ps1 の構文
         # 実際に動かすのは windows ジョブの test_install_ps1.py（Windows PowerShell 5.1）
         shell: pwsh

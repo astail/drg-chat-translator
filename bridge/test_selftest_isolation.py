@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import sys
+import time
 
 import pytest
 
@@ -31,6 +32,21 @@ def test_selftest_says_when_sdk_check_is_skipped(monkeypatch, capsys, bridge) ->
     out = capsys.readouterr().out
     assert "anthropic is not installed" in out
     assert "--- PASS ---" in out
+
+
+def test_selftest_waits_for_the_bridge_to_stop(bridge, monkeypatch) -> None:
+    """bridge の後始末（bridge.alive を消す・ロックを外す）が済んでから戻ること。"""
+    monkeypatch.setitem(sys.modules, "anthropic", None)  # 引数の確認に時間がかかると、その間に済んでしまう
+    cleanup, done = bridge.ipc.cleanup, []
+
+    def slow_cleanup() -> None:
+        time.sleep(0.2)
+        cleanup()
+        done.append(True)
+
+    monkeypatch.setattr(bridge.ipc, "cleanup", slow_cleanup)
+    assert drg_bridge.run_selftest(bridge) == 0
+    assert done
 
 
 def _main(tmp_path, settings: str, *args: str) -> int:

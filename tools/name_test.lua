@@ -123,6 +123,14 @@ for _, role in ipairs({ "client", "host" }) do
     g.wait(3)
     got = g.got()
     check(got == "out:Kiyo:了解です", "名前を読めないときは、今までどおり発言から決める", got)
+
+    g = start(is_host, false)
+    g.type()
+    mock.receive("Karl", "Found nitra\u{200E}\u{200E}")
+    mock.receive("Kiyo", "了解です")
+    g.wait(3)
+    got = g.got()
+    check(got == "out:Kiyo:了解です", "そのとき、ほかの人の MOD が送った訳の行が先に届いても、自分の名前を決められる", got)
 end
 
 print()

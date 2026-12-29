@@ -619,6 +619,16 @@ appear at all**
   translation. What you type in its input box is sent like chat typed in the game:
   the original first, then the translation.
 
+**When someone else in the room also uses DRGTranslate, the same translation shows up twice**
+: That is how it works. One line is the translation that person sends, the other is the
+  host's relay. Everyone picks their own languages, and a dwarf whose language that person
+  does not translate into can only read the relay, so both are sent.
+  If it bothers you, have the one who is not hosting set `DRGT_OUTGOING_ENABLED=false` in
+  `settings.ini`, and only the relay is left (set it back when that person hosts, or when
+  the host has the relay turned off).
+  If there is also a line that looks like a translation of a translation, one of you is on
+  v0.8.5 or older. Update both.
+
 ---
 
 ## Things to be aware of
