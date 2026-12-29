@@ -52,7 +52,7 @@ first time you start it. Without one, you cannot get past that question.
 | Service | Strengths | Price | Sign up / create a key |
 |---|---|---|---|
 | **DeepL** (default) | The most natural of the machine translators | Has a free tier. Paid plan once you use it up | https://www.deepl.com/pro-api |
-| **Claude** (Anthropic) | Handles slang, abbreviations and typos. Reads `bulk inc`, `res me` in context | Pay for what you use. With the default Claude Haiku 4.5, **about $1.5 per 1000 translations** | https://platform.claude.com/settings/keys |
+| **Claude** (Anthropic) | Handles slang, abbreviations and typos. Reads `bulk inc`, `res me` in context | Pay for what you use. With the default Claude Haiku 4.5, **about $1.7 per 1000 translations** | https://platform.claude.com/settings/keys |
 | **OpenAI** | Handles slang, abbreviations and typos. Reads `bulk inc`, `res me` in context | Pay for what you use. With the default gpt-4o-mini, **about $0.1–0.2 per 1000 translations** | https://platform.openai.com/api-keys |
 
 If your chat is mostly ordinary conversation, DeepL is enough. Pick Claude or OpenAI if
@@ -420,8 +420,8 @@ not good enough.
 | `claude-sonnet-5` | $2 / $10 | For more natural phrasing |
 | `claude-opus-5` | $5 / $25 | When long or complicated messages show up too |
 
-One translation (one API call) is roughly 1,300 input tokens (system prompt included) and
-30–60 output tokens, so with Haiku 4.5 **1000 translations cost around $1.5** (a rough
+One translation (one API call) is roughly 1,500 input tokens (system prompt included) and
+30–60 output tokens, so with Haiku 4.5 **1000 translations cost around $1.7** (a rough
 figure). Lines handled by the glossary or the cache do not call the API, so they cost nothing.
 With Sonnet 5 / Opus 5, back-to-back translations read the system prompt from the prompt
 cache, and that part costs a tenth (the first one after a gap of 5 minutes or more costs
@@ -475,7 +475,8 @@ To add your own, download [bridge/glossary.json](bridge/glossary.json), put it *
 the exe** and edit it. It is used instead of the bundled one.
 
 The Japanese terms follow the [DRG Japanese wiki](https://wikiwiki.jp/rockandstone/)
-(ナイトラ / ビスモル / エノアパール and so on). `Bulk Detonator` is officially
+(ナイトラ / ビスモル / エノアパール and so on). Season 07 terms, which the wiki does not have
+yet, follow the game's own Japanese text. `Bulk Detonator` is officially
 「グリフィッドバルクデトネーター」, but **デトネーター** is what Japanese players actually
 say, so that is what is used.
 

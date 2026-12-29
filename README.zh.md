@@ -46,7 +46,7 @@ You: 回復お願いします / Please heal me / 회복 부탁드립니다
 | 服务 | 特点 | 费用 | 注册 · 创建密钥 |
 |---|---|---|---|
 | **DeepL**（默认） | 机器翻译中最自然的 | 有免费额度。用完后转付费套餐 | https://www.deepl.com/pro-api |
-| **Claude**（Anthropic） | 擅长俚语、缩写和错别字。能结合上下文翻译 `bulk inc` `res me` | 按用量付费。使用默认的 Claude Haiku 4.5 时，**1000 次翻译约 $1.5** | https://platform.claude.com/settings/keys |
+| **Claude**（Anthropic） | 擅长俚语、缩写和错别字。能结合上下文翻译 `bulk inc` `res me` | 按用量付费。使用默认的 Claude Haiku 4.5 时，**1000 次翻译约 $1.7** | https://platform.claude.com/settings/keys |
 | **OpenAI** | 擅长俚语、缩写和错别字。能结合上下文翻译 `bulk inc` `res me` | 按用量付费。使用默认的 gpt-4o-mini 时，**1000 次翻译约 $0.1～0.2** | https://platform.openai.com/api-keys |
 
 如果以普通对话为主，DeepL 就足够了。想在缩写和打字错误较多的公开联机里提高准确度，就选
@@ -374,8 +374,8 @@ ANTHROPIC_API_KEY=sk-ant-...
 | `claude-sonnet-5` | $2 / $10 | 想让措辞更自然时 |
 | `claude-opus-5` | $5 / $25 | 也会混入长文或复杂内容时 |
 
-一次翻译（调用一次 API）连同系统提示词大约是输入 1,300 token、输出 30～60 token，所以用 Haiku 4.5 时
-**大约 1000 次翻译约 $1.5**（仅供参考）。由术语表或缓存处理的发言不会调用 API，费用相应更低。
+一次翻译（调用一次 API）连同系统提示词大约是输入 1,500 token、输出 30～60 token，所以用 Haiku 4.5 时
+**大约 1000 次翻译约 $1.7**（仅供参考）。由术语表或缓存处理的发言不会调用 API，费用相应更低。
 使用 Sonnet 5 / Opus 5 时，连续翻译会从缓存读取系统提示词部分，该部分只收一成的费用
 （间隔 5 分钟以上后的第一次会写入缓存，费用为 1.25 倍；Haiku 4.5 的提示词太短，不会被缓存）。
 
@@ -423,7 +423,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 文件夹**再编辑即可。它会代替内置的那一份被使用。
 
 日语术语参照 [DRG 日语 Wiki](https://wikiwiki.jp/rockandstone/)
-（ナイトラ / ビスモル / エノアパール 等）。
+（ナイトラ / ビスモル / エノアパール 等）。Wiki 上还没有的 Season 07 术语则采用游戏内的日语文本。
 
 ```json
 {

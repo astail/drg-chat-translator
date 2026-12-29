@@ -401,17 +401,23 @@ Enemies: grunt=グラント, guard=ガード, slasher=スラッシャー,
   mactera=マクテラ, grabber=グラバー, goo bomber=グーボンバー,
   tri-jaw=トライジョー, brundle=ブランドル, breeder=ブリーダー,
   patrol bot=パトロールボット, nemesis=ネメシス, korlok=コーロック,
-  leech / cave leech=リーチ, stingtail=スティングテイル
+  leech / cave leech=リーチ, stingtail=スティングテイル,
+  kadoc inker / inker=カドックインカー
 Classes: driller=ドリラー, gunner=ガンナー, scout=スカウト, engineer=エンジニア
 Gear: zipline=ジップライン, platform=プラットフォーム, flare=フレア,
   resupply=補給, drop pod=ドロップポッド, molly / mule=モリー,
-  doretta / dotty / drilldozer=ドレッタ, bosco=ボスコ, BET-C=BET-C
+  doretta / dotty / drilldozer=ドレッタ, bosco=ボスコ, BET-C=BET-C,
+  power boots=パワーブーツ
 Missions: mining expedition=採掘遠征, egg hunt=卵狩り, elimination=殲滅,
   point extraction=地点採掘, salvage=回収作戦, on-site refining=現地精錬,
   escort=護衛任務, industrial sabotage=妨害工作, deep dive=ディープダイブ
 Other: haz / hazard=ハザード, overclock=オーバークロック, perk=パーク,
   promotion=昇進, swarm=スウォーム, machine event=マシンイベント,
   Hoxxes=ホクシス, Karl=カール, mod / mods=MOD
+Season 07: contingency protocol=緊急時対応手順, memory core=メモリーコア,
+  mainframe module=メインフレームモジュール, high gravity=高重力,
+  unidentified warning=正体不明の警告, gravity recovery=グラビティリカバリー,
+  nitra debt=ナイトラのツケ
 
 When translating into Chinese, write Simplified Chinese as used in mainland China —
 never Traditional characters — unless the target language explicitly says Traditional.
@@ -442,6 +448,26 @@ Rules:
 - Do not include internal or system XML tags in your response.\
 """
 
+# Season 07（2026-12）で増えた用語の、ゲーム内での名前。日本語は上の GAME_CONTEXT にある。
+# モデルが知らない新しい語なので、ほかの言語の名前も渡す。どの発言でも料金がかかるため、
+# 訳す先の言語のぶんだけをプロンプトに足す。
+# Kadoc Inker は簡体字版に訳が無く、ゲームでも英語のまま出る（2026-12-18 のビルドで確認）。
+SEASON_TERMS = {
+    "ko": "kadoc inker / inker=카독 잉커, power boots=파워부츠, memory core=메모리 코어, "
+          "mainframe module=메인프레임 모듈, high gravity=고중력, "
+          "unidentified warning=미확인 주의보, contingency protocol=비상 대응 프로토콜",
+    "zh": "kadoc inker / inker=Kadoc Inker, power boots=弹跳助力靴, memory core=存储核心, "
+          "mainframe module=主机模块, high gravity=高倍重力, "
+          "unidentified warning=未知警告, contingency protocol=应急预案",
+    "zh-tw": "kadoc inker / inker=吐墨蛸形蛛, power boots=重力靴, memory core=記憶核心, "
+             "mainframe module=主機組件, high gravity=超重力, "
+             "unidentified warning=不明警報, contingency protocol=緊急程序",
+    "ru": "kadoc inker / inker=кадок-чернильник, power boots=силовые ботинки, "
+          "memory core=ядро памяти, mainframe module=модуль мейнфрейма, "
+          "high gravity=высокая гравитация, unidentified warning=неизвестное предупреждение, "
+          "contingency protocol=экстренный протокол",
+}
+
 
 def _missing_sdk_message(package: str) -> str:
     """SDK 未導入の案内。"""
@@ -469,8 +495,8 @@ class LLMProvider(Provider):
         return f"{self.name}:{self.model}:{self.prompt_fingerprint()}"
 
     def prompt_fingerprint(self) -> str:
-        """プロンプトの指紋。GAME_CONTEXT も指示の文面も、変われば値が変わる。"""
-        sample = (self.system_prompt("src", ["dst1", "dst2"], True)
+        """プロンプトの指紋。用語の表も指示の文面も、変われば値が変わる。"""
+        sample = (self.system_prompt("src", ["dst1", *SEASON_TERMS], True)
                   + self.system_prompt("src", ["dst1"], False))
         return hashlib.sha256(sample.encode("utf-8")).hexdigest()[:8]
 
@@ -505,6 +531,8 @@ class LLMProvider(Provider):
 
         src = source_lang_name(source) if source else "whatever language it is written in"
         parts = [GAME_CONTEXT, ""]
+        parts += [f"Season 07 terms in {lang_name(code)}, as the game has them: {SEASON_TERMS[code]}"
+                  for code in targets if code in SEASON_TERMS]
         if as_json:
             fields = ", ".join(f'"{t}" = {lang_name(t)}' for t in targets)
             parts.append(
