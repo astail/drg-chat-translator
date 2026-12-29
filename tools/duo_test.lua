@@ -75,7 +75,7 @@ local function join(room, name, is_host, opts)
 end
 
 --- ホスト（Kiyo）とクライアント（Molly）のいる部屋。どちらも DRGTranslate を使う。
---- nameless なら、2人ともまだ自分の名前を覚えていない
+--- nameless なら、2人ともまだ自分の名前を覚えていない。opts.strip なら、印がゲームに消される
 local function open_room(ue4ss, opts, nameless)
     local room = { ue4ss = ue4ss, chat = {} }
     local posted, host, client = {}, nil, nil
@@ -86,6 +86,7 @@ local function open_room(ue4ss, opts, nameless)
         local pc = from == host and host.mock.pc
                 or { IsValid = function() return true end, IsLocalController = function() return false end }
         host.mock.hooks[SERVER].pre(host.mock.Param(pc))
+        if opts.strip then text = text:gsub(MARK, "") end
         posted[#posted + 1] = { sender = sender, text = text, type = msg_type }
     end
 
@@ -191,6 +192,30 @@ for _, ue4ss in ipairs({ "v4", "v3" }) do
     room.run()
     _, _, by_client = room.got()
     check(by_client == "", "自分の名前が分からないうちにオーバーレイから打っても、その戻りを訳さない", by_client)
+
+    -- 送れなかった行は戻ってこない。覚えたままだと、同じ文を打ち直したときに戻りと取り違える
+    room = open_room(ue4ss, THREE)
+    local pc = room.client.mock.pc
+    local send = pc.Server_NewMessage
+    function pc:Server_NewMessage() error("not sent") end
+    room.client.handlers.SAY({ "SAY", "out of ammo", "1" })
+    room.run()
+    pc.Server_NewMessage = send
+    room.client.type("out of ammo")
+    room.run()
+    _, _, by_client = room.got()
+    check(by_client == "out:Molly:out of ammo", "送れなかった訳と同じ文を打ち直しても、自分の発言として訳す", by_client)
+
+    -- 印がゲームに消されても、自分が流した中継行を訳し直さない（訳し直すと、中継が止まらなくなる）
+    for _, nameless in ipairs({ false, true }) do
+        room = open_room(ue4ss, { out = THREE.out, relay = THREE.relay, strip = true }, nameless)
+        room.post(room.client, "Karl", "swarm incoming")
+        room.run()
+        chat, by_host = room.got()
+        check(by_host == "in:Karl:swarm incoming" and #room.chat == 2,
+              ("印が消されても、ホストは自分の中継行を訳さない（自分の名前が%s）"):format(
+                  nameless and "分からないとき" or "分かっているとき"), by_host .. "\n" .. chat)
+    end
 
     -- 形では見分けられない中継行（訳が1言語だけで、名前が行頭に無い・ゲームの通知として届く）
     for _, setting in ipairs({ { "sender", "original" }, { "method", "gamemsg" } }) do

@@ -266,10 +266,17 @@ local function display_line(text)
     return false
 end
 
+--- 送った発言と戻りは、印を除いた文面で比べる。印がゲームの途中で消されていたら、自分が流した
+--- 中継行だと分からず、また訳して中継し、止まらなくなるため
+local function own_key(text)
+    return (text:gsub(TRANSLATION_MARK, ""))
+end
+
 --- MOD が送った発言を覚えておく。サーバを経由して自分にも戻ってくるので、それを弾くため。
 --- 同じ文面を何度送っても区別できるよう、1回の送信ごとに1件ずつ持つ。
 local function remember_own(text, sender)
     if text == nil or text == "" then return end
+    text = own_key(text)
     local list = State.own_sent[text] or {}
     list[#list + 1] = { sender = sender or "", expires_at = State.now + OWN_ECHO_TTL_MS }
     State.own_sent[text] = list
@@ -277,6 +284,7 @@ end
 
 --- 送信に失敗したので、直前に覚えた1件を取り消す。
 local function forget_own(text)
+    text = own_key(text)
     local list = State.own_sent[text]
     if not list then return end
     table.remove(list)
@@ -286,6 +294,7 @@ end
 --- MOD が送った発言の戻りか。当たったら1件を消費する（1回の送信で戻りは1回だけ）。
 --- 文面が同じでも、送信者が別の隊員なら戻りではない（その人の発言として扱う）。
 local function take_own_echo(sender, text)
+    text = own_key(text)
     local list = State.own_sent[text]
     if not list then return false end
     local me = get_player_name()
