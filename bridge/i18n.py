@@ -306,22 +306,6 @@ _M.update({
         "zh-tw": "下載網址: {url}",
         "ru": "Источник: {url}",
     },
-    "w.ue4ss.ask": {
-        "ja": "今すぐダウンロードして導入しますか？",
-        "en": "Download and install it now?",
-        "ko": "지금 다운로드해서 설치할까요?",
-        "zh": "现在下载并安装吗？",
-        "zh-tw": "現在下載並安裝嗎？",
-        "ru": "Скачать и установить сейчас?",
-    },
-    "w.ue4ss.cancel": {
-        "ja": "中止しました。手動で導入してから、もう一度実行してください。",
-        "en": "Cancelled. Install it yourself, then run this again.",
-        "ko": "중단했습니다. 직접 설치한 뒤 다시 실행하세요.",
-        "zh": "已中止。请手动安装后再次运行。",
-        "zh-tw": "已中止。請手動安裝後再次執行。",
-        "ru": "Отменено. Установите его вручную и запустите снова.",
-    },
     "w.ue4ss.downloading": {
         "ja": "ダウンロード中...",
         "en": "Downloading...",
@@ -353,6 +337,100 @@ _M.update({
         "zh": "已安装: {path}",
         "zh-tw": "已安裝: {path}",
         "ru": "Установлено: {path}",
+    },
+    "w.ue4ss.old_mods": {
+        "ja": "{old} にある MOD（{names}）は読み込まれません。"
+              "使うときは {new} へ移し、そこの mods.txt にも書いてください。",
+        "en": "Mods in {old} ({names}) will not be loaded. "
+              "To use them, move them to {new} and list them in the mods.txt there.",
+        "ko": "{old} 에 있는 모드({names})는 불러오지 않습니다. "
+              "사용하려면 {new} 폴더로 옮기고, 그 안의 mods.txt 에도 적어 주세요.",
+        "zh": "{old} 中的 MOD（{names}）不会被加载。"
+              "要使用的话，请移到 {new}，并写入那里的 mods.txt。",
+        "zh-tw": "{old} 中的 MOD（{names}）不會被載入。"
+                 "要使用的話，請移到 {new}，並寫入那裡的 mods.txt。",
+        "ru": "Моды из {old} ({names}) загружаться не будут. "
+              "Чтобы использовать их, перенесите в {new} и впишите в mods.txt в этой папке.",
+    },
+    "w.ue4ss.updating": {
+        "ja": "UE4SS を {new} に更新しています...",
+        "en": "Updating UE4SS to {new}...",
+        "ko": "UE4SS 를 {new} 버전으로 업데이트하는 중...",
+        "zh": "正在把 UE4SS 更新到 {new}...",
+        "zh-tw": "正在把 UE4SS 更新到 {new}...",
+        "ru": "Обновление UE4SS до {new}...",
+    },
+    "w.ue4ss.updated": {
+        "ja": "UE4SS を {new} に更新しました（前の UE4SS.dll は .bak に残しています）。"
+              "ゲームを起動中なら、次に起動したときから使われます",
+        "en": "Updated UE4SS to {new} (the old UE4SS.dll is kept as .bak). "
+              "If the game is running, the new version is used from the next launch",
+        "ko": "UE4SS 를 {new} 버전으로 업데이트했습니다 (이전 UE4SS.dll 은 .bak 으로 남겨 두었습니다). "
+              "게임이 실행 중이면 다음에 실행할 때부터 사용됩니다",
+        "zh": "已把 UE4SS 更新到 {new}（旧的 UE4SS.dll 保留为 .bak）。如果游戏正在运行，下次启动时生效",
+        "zh-tw": "已把 UE4SS 更新到 {new}（舊的 UE4SS.dll 保留為 .bak）。如果遊戲正在執行，下次啟動時生效",
+        "ru": "UE4SS обновлён до {new} (старый UE4SS.dll сохранён как .bak). "
+              "Если игра запущена, новая версия заработает со следующего запуска",
+    },
+    "w.ue4ss.update_failed": {
+        "ja": "UE4SS を {new} に更新できませんでした: {err}。前の版のままでも翻訳は動きます"
+              "（次に DRGTranslate を起動したときに、もう一度更新します）",
+        "en": "Could not update UE4SS to {new}: {err}. Translation still works with the old version "
+              "(the update is tried again the next time DRGTranslate starts)",
+        "ko": "UE4SS 를 {new} 버전으로 업데이트하지 못했습니다: {err}. 이전 버전으로도 번역은 동작합니다 "
+              "(다음에 DRGTranslate 를 시작할 때 다시 업데이트합니다)",
+        "zh": "无法把 UE4SS 更新到 {new}: {err}。使用旧版本也能正常翻译"
+              "（下次启动 DRGTranslate 时会再次更新）",
+        "zh-tw": "無法把 UE4SS 更新到 {new}: {err}。使用舊版本也能正常翻譯"
+                 "（下次啟動 DRGTranslate 時會再次更新）",
+        "ru": "Не удалось обновить UE4SS до {new}: {err}. Перевод работает и со старой версией "
+              "(обновление повторится при следующем запуске DRGTranslate)",
+    },
+    "w.ue4ss.update_others": {
+        "ja": "ほかの MOD（{names}）は、UE4SS {new} に対応した版が必要なことがあります。"
+              "ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しい版を入れてください",
+        "en": "Your other mods ({names}) may need a version made for UE4SS {new}. "
+              "If the game crashes or a mod stops working, install a newer version of that mod",
+        "ko": "다른 모드({names})는 UE4SS {new} 에 맞는 버전이 필요할 수 있습니다. "
+              "게임이 튕기거나 모드가 동작하지 않으면 그 모드의 새 버전을 설치하세요",
+        "zh": "其他 MOD（{names}）可能需要支持 UE4SS {new} 的版本。"
+              "如果游戏崩溃或某个 MOD 不再工作，请安装该 MOD 的新版本",
+        "zh-tw": "其他 MOD（{names}）可能需要支援 UE4SS {new} 的版本。"
+                 "如果遊戲當機或某個 MOD 不再運作，請安裝該 MOD 的新版本",
+        "ru": "Другим модам ({names}) может понадобиться версия для UE4SS {new}. "
+              "Если игра вылетает или мод перестал работать, установите более новую версию этого мода",
+    },
+    "w.ue4ss.runtime": {
+        "ja": "この PC の Visual C++ ランタイムが古く、UE4SS {new} を読み込めません。"
+              "Microsoft の {url} を入れてから、DRGTranslate をもう一度起動してください",
+        "en": "The Visual C++ runtime on this PC is too old to load UE4SS {new}. "
+              "Install {url} from Microsoft, then start DRGTranslate again",
+        "ko": "이 PC 의 Visual C++ 런타임이 오래되어 UE4SS {new} 버전을 불러올 수 없습니다. "
+              "Microsoft 의 {url} 을 설치한 뒤 DRGTranslate 를 다시 실행하세요",
+        "zh": "这台电脑上的 Visual C++ 运行库太旧，无法加载 UE4SS {new}。"
+              "请先安装 Microsoft 的 {url} ，然后重新启动 DRGTranslate",
+        "zh-tw": "這台電腦上的 Visual C++ 執行階段程式庫太舊，無法載入 UE4SS {new}。"
+                 "請先安裝 Microsoft 的 {url} ，然後重新啟動 DRGTranslate",
+        "ru": "Библиотеки Visual C++ на этом ПК слишком старые для UE4SS {new}. "
+              "Установите {url} от Microsoft и снова запустите DRGTranslate",
+    },
+    "w.ue4ss.gone": {
+        "ja": "ゲームフォルダに UE4SS.dll がないので、MOD が動きません。ウイルス対策ソフトに隔離されて"
+              "いれば、元に戻して除外に加えてください。そうでなければ、ゲームを終了し、settings.ini を"
+              "削除してから DRGTranslate.exe を起動すると、入れ直します",
+        "en": "UE4SS.dll is missing from the game folder, so the mod cannot run. If your antivirus "
+              "quarantined it, restore it and add an exclusion. Otherwise close the game, delete "
+              "settings.ini and start DRGTranslate.exe again to reinstall it",
+        "ko": "게임 폴더에 UE4SS.dll 이 없어서 모드가 동작하지 않습니다. 백신 프로그램이 격리했다면 "
+              "복원하고 예외로 등록하세요. 그렇지 않다면 게임을 종료하고 settings.ini 를 지운 뒤 "
+              "DRGTranslate.exe 를 실행하면 다시 설치됩니다",
+        "zh": "游戏文件夹中没有 UE4SS.dll，MOD 无法运行。如果被杀毒软件隔离了，请恢复它并加入排除项。"
+              "否则请关闭游戏，删除 settings.ini 后启动 DRGTranslate.exe，就会重新安装",
+        "zh-tw": "遊戲資料夾中沒有 UE4SS.dll，MOD 無法運作。如果被防毒軟體隔離了，請還原它並加入"
+                 "排除項目。否則請關閉遊戲，刪除 settings.ini 後啟動 DRGTranslate.exe，就會重新安裝",
+        "ru": "В папке игры нет UE4SS.dll, поэтому мод не работает. Если файл в карантине антивируса, "
+              "восстановите его и добавьте в исключения. Иначе закройте игру, удалите settings.ini "
+              "и запустите DRGTranslate.exe — файл установится заново",
     },
     "w.ue4ss.read_failed": {
         "ja": "UE4SS-settings.ini を読めませんでした: {err}",

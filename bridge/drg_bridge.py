@@ -484,6 +484,11 @@ def _try_lock(f) -> bool:
     return True
 
 
+# MOD の生存通知がこの秒数途絶えたら、ゲームとの接続が切れたとみなす。UE4SS v4 では通知もゲーム
+# スレッドで書くので、ゲームの読み込み中は止まる。遅い PC でも切れたと間違えないように長くとる
+GAME_TIMEOUT_SEC = 60.0
+
+
 class Ipc:
     def __init__(self, directory: str):
         self.dir = directory
@@ -509,16 +514,14 @@ class Ipc:
         # 起動ごとに変わる番号。bridge.alive に書き、MOD が「bridge が入れ替わった」
         # （再起動で to_bridge.txt が空になり HELLO / NAME が消えた）ことに気づけるようにする
         self.boot_id = int(time.time() * 1000)
-        for p in (self.p_out, self.p_in):
+        # game.alive は前回の時刻が残っていると「つながった」と誤判定するので、一緒に空にする
+        # （MOD が開いたままにしているので、Windows では消せない）
+        for p in (self.p_out, self.p_in, self.p_game_alive):
             try:
                 with open(p, "w", encoding="utf-8"):
                     pass
             except OSError:
                 pass
-        try:
-            os.remove(self.p_game_alive)
-        except OSError:
-            pass
 
     def read_lines(self) -> list[list[str]]:
         """届いた分を読み、完結した行だけを返す。
@@ -567,12 +570,12 @@ class Ipc:
             except OSError as exc:
                 log.warning(t("b.ipc.write_failed"), exc)
 
-    def heartbeat(self) -> None:
+    def heartbeat(self, now: float | None = None) -> None:
         try:
             with open(self.p_alive, "w", encoding="utf-8") as f:
                 # 時刻は最後に置く（MOD は行末の数字を時刻として読む。起動番号を知らない
                 # 古い MOD でも読めるように）
-                f.write(f"{VERSION} {self.boot_id} {int(time.time())}\n")
+                f.write(f"{VERSION} {self.boot_id} {int(time.time() if now is None else now)}\n")
         except OSError:
             pass
 
@@ -587,9 +590,12 @@ class Ipc:
         if not m:
             return False
         age = time.time() - int(m.group(1))
-        return -5.0 <= age <= 20.0
+        return -5.0 <= age <= GAME_TIMEOUT_SEC
 
     def cleanup(self) -> None:
+        # MOD が開いたままにしていると、Windows では bridge.alive を消せない。時刻を 0 に
+        # しておけば、止まったことが（時刻が古くなるのを待たずに）すぐ伝わる
+        self.heartbeat(0)
         try:
             os.remove(self.p_alive)
         except OSError:
@@ -988,7 +994,7 @@ class Bridge:
                     self.cache.maybe_save()
                     alive = (
                         self.ipc.game_alive()
-                        or (now - self.last_game_msg) <= 20.0
+                        or (now - self.last_game_msg) <= GAME_TIMEOUT_SEC
                     )
                     if alive and not self.game_connected:
                         self.game_connected = True
@@ -1232,6 +1238,15 @@ def update_mod() -> None:
     log.info(t("b.mod.updated"), old, VERSION, dest)
 
 
+def update_ue4ss() -> None:
+    """ゲームフォルダの UE4SS が古ければ入れ替える。MOD を入れていないときは何もしない。"""
+    import setup_wizard
+
+    game = setup_wizard.find_game()
+    if game and setup_wizard.installed_mod_version(game) is not None:
+        setup_wizard.update_ue4ss(game, log.info, log.warning)
+
+
 def needs_setup(env_path: str) -> bool:
     """初回起動かどうか。設定ファイルが無ければ未セットアップ。"""
     return not os.path.exists(env_path)
@@ -1316,6 +1331,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_selftest(bridge)
     if not args.fake:
         update_mod()
+        # 数MB を取ってくるので、翻訳を待たせないように裏で動かす
+        threading.Thread(target=update_ue4ss, name="ue4ss", daemon=True).start()
 
     def on_signal(_sig, _frm):
         log.info(t("b.stopping"))

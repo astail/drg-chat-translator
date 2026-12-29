@@ -88,28 +88,30 @@ function M.utf8_len(s)
     return n
 end
 
---- interval_ms ごとに fn を呼ぶ。fn はゲームスレッド外で実行されるので UObject に触る処理は ExecuteInGameThread で包むこと。
+--- interval_ms ごとに fn を呼ぶ。
+--- UE4SS v4 ではゲームスレッドで、v3 ではゲームスレッドの外で実行される。どちらでも動くよう、
+--- UObject に触る処理は in_game_thread で包み、fn の中では長く待つ処理をしないこと。
 function M.loop(interval_ms, fn)
+    local function step()
+        local ok, err = pcall(fn)
+        if not ok then M.log("loop error: %s", tostring(err)) end
+        return false
+    end
+
+    -- LoopAsync は別のスレッドで Lua を動かすので、フック（ゲームスレッド）と同時に走る。
+    -- v4 では非推奨になり、代わりにこちらが入った。使えるフックが1つも無いとエラーになる
+    if type(LoopInGameThreadWithDelay) == "function" then
+        local ok, err = pcall(LoopInGameThreadWithDelay, interval_ms, step)
+        if ok then return true end
+        M.log("LoopInGameThreadWithDelay failed, falling back to LoopAsync: %s", tostring(err))
+    end
+
     if type(LoopAsync) == "function" then
-        LoopAsync(interval_ms, function()
-            local ok, err = pcall(fn)
-            if not ok then M.log("loop error: %s", tostring(err)) end
-            return false
-        end)
+        LoopAsync(interval_ms, step)
         return true
     end
 
-    if type(ExecuteInGameThreadWithDelay) == "function" then
-        local function step()
-            local ok, err = pcall(fn)
-            if not ok then M.log("loop error: %s", tostring(err)) end
-            ExecuteInGameThreadWithDelay(interval_ms, step)
-        end
-        ExecuteInGameThreadWithDelay(interval_ms, step)
-        return true
-    end
-
-    M.log("!! Neither LoopAsync nor ExecuteInGameThreadWithDelay is available. Check your UE4SS version")
+    M.log("!! Neither LoopInGameThreadWithDelay nor LoopAsync is available. Check your UE4SS version")
     return false
 end
 

@@ -3,6 +3,7 @@
 --   1. bridge を別プロセスで起動しておく（--fake 付き。APIキー不要）
 --        python3 bridge/drg_bridge.py --fake --dir <IPCフォルダ>
 --   2. lua5.4 tools/mock_test.lua <IPCフォルダ> [client|host]
+--      （人数は MOCK_PLAYERS、真似る UE4SS の世代は MOCK_UE4SS=v3|v4 で変えられる）
 --
 -- ゲーム内のフックが呼ばれたときの挙動、翻訳の往復、
 -- 表示先の切り替え（クライアント/ホスト）を確認する。
@@ -18,7 +19,8 @@ package.path = table.concat({
 }, ";")
 
 local mock = require("mock_ue4ss")
-mock.install()
+local ue4ss = os.getenv("MOCK_UE4SS") or "v4"
+mock.install(ue4ss)
 local players = tonumber(os.getenv("MOCK_PLAYERS") or "") or 4
 mock.make_world({ player_name = "Kiyo", is_host = (role == "host"), players = players })
 
@@ -81,13 +83,15 @@ local function last_display()
     return d and d.text or nil
 end
 
-print(("== mock test (%s) =="):format(role))
+print(("== mock test (%s, UE4SS %s) =="):format(role, ue4ss))
 
 dofile(here .. "/../mod/DRGTranslate/Scripts/main.lua")
 
 check(mock.hooks["/Script/FSD.FSDGameState:ClientNewMessage"] ~= nil, "受信フックが登録される")
 check(mock.hooks["/Script/FSD.FSDPlayerController:Server_NewMessage"] ~= nil, "送信フックが登録される")
-check(#mock.loops > 0, "ポーリングループが登録される")
+check(#mock.loops == 1, "ポーリングループが1つだけ登録される", #mock.loops)
+check(mock.loops[1] and mock.loops[1].api == (ue4ss == "v4" and "LoopInGameThreadWithDelay" or "LoopAsync"),
+      "v4 ではゲームスレッドのループ、v3 では LoopAsync を使う", mock.loops[1] and mock.loops[1].api)
 check(mock.keybinds["F9"] ~= nil, "F9 のキーバインドが登録される")
 
 local connected = false
@@ -378,6 +382,7 @@ print("-- F9 切り替え --")
 
 check(mock.keybinds["F9"] ~= nil, "F9 が登録されている")
 mock.keybinds["F9"]()
+pump(1)  -- 切り替えのお知らせが表示されるのを待つ（v4 では次の tick で出る）
 before, sent_before = #mock.displayed, #mock.sent
 mock.receive("Karl", "anyone got nitra")
 settle()
@@ -390,6 +395,7 @@ settle()
 check(#mock.sent == sent_before, "OFF のあとは自分の発言も翻訳しない")
 
 mock.keybinds["F9"]()
+pump(1)
 before, sent_before = #mock.displayed, #mock.sent
 mock.receive("Karl", "nitra right here")
 if role == "client" or players == 1 then
@@ -405,7 +411,7 @@ end
 
 print("-- ポーリングと hook の同時実行 --")
 
--- 実機ではポーリング（LoopAsync）と hook が別のスレッドで動く。自分が打った合図の一覧を
+-- v3 の実機ではポーリング（LoopAsync）と hook が別のスレッドで動く。自分が打った合図の一覧を
 -- ポーリング側から直接書き換えないこと（穴が空くと、自分の発言が訳されなくなる）
 do
     local in_loop, queued, touched = false, {}, 0

@@ -43,7 +43,7 @@ jobs:
         run: ruff check bridge
 
       - name: install.ps1 の構文
-        # 実行はできない（Windows のゲームフォルダが要る）ので、構文だけ確かめる
+        # 実際に動かすのは windows ジョブの test_install_ps1.py（Windows PowerShell 5.1）
         shell: pwsh
         run: |
           $errors = $null
@@ -58,30 +58,48 @@ jobs:
         # 同梱する anthropic がこちらの送る引数を受け付けるかも、ここで確かめる
         run: python bridge/drg_bridge.py --selftest --fake --dir "$RUNNER_TEMP/selftest"
 
-      - name: MOD の接続判定（bridge 不要）
-        run: lua5.4 tools/ipc_test.lua
+      - name: MOD の通信とループ（bridge 不要）
+        run: |
+          lua5.4 tools/ipc_test.lua
+          lua5.4 tools/util_test.lua
 
       - name: MOD のロジック（UE4SS を模したスタブ）
-        # client（4人）/ host（4人）/ ソロの host（1人: 中継せず PostGameMessage で出す）
+        # client（4人）/ host（4人）/ ソロの host（1人: 中継せず PostGameMessage で出す）を、
+        # いま入れている UE4SS v4 と、更新できなかった人の v3 のそれぞれで。
+        # 1つ30秒ほどかかる（ほとんどは返事を待つ時間）ので、同時に走らせる
         run: |
-          for spec in client:4 host:4 host:1; do
-            role=${spec%%:*}
-            players=${spec##*:}
-            dir="$RUNNER_TEMP/mock-$role-$players"
-            log="$RUNNER_TEMP/bridge-$role-$players.log"
+          mock() {
+            ue4ss=$1 role=$2 players=$3 dir="$RUNNER_TEMP/mock-$1-$2-$3" code=0
             # --defaults: モックの合否は既定の設定（日本語で読み書き）が前提
-            python bridge/drg_bridge.py --fake --defaults --dir "$dir" > "$log" 2>&1 &
+            python bridge/drg_bridge.py --fake --defaults --dir "$dir" > "$dir.bridge.log" 2>&1 &
             pid=$!
             # 固定の時間ではなく、bridge が生存通知を書くまで待つ（最大10秒）
             for _ in $(seq 50); do [ -f "$dir/bridge.alive" ] && break; sleep 0.2; done
-            if ! (cd tools && MOCK_PLAYERS=$players lua5.4 mock_test.lua "$dir" "$role"); then
-              echo "--- bridge のログ（$role, $players 人） ---"
-              cat "$log"
-              kill "$pid"
-              exit 1
-            fi
+            (cd tools && MOCK_UE4SS=$ue4ss MOCK_PLAYERS=$players lua5.4 mock_test.lua "$dir" "$role") \
+              > "$dir.log" 2>&1 || code=$?
             kill "$pid"
+            return $code
+          }
+          declare -A jobs
+          for spec in v4-client-4 v4-host-4 v4-host-1 v3-client-4 v3-host-4 v3-host-1; do
+            mock ${spec//-/ } &
+            jobs[$spec]=$!
           done
+          failed=0
+          for spec in "${!jobs[@]}"; do
+            if wait "${jobs[$spec]}"; then
+              echo "::group::ok: $spec"
+              cat "$RUNNER_TEMP/mock-$spec.log"
+              echo "::endgroup::"
+            else
+              failed=1
+              echo "::error::FAIL: $spec（UE4SS の世代-役割-人数）"
+              cat "$RUNNER_TEMP/mock-$spec.log"
+              echo "--- bridge のログ ---"
+              cat "$RUNNER_TEMP/mock-$spec.bridge.log"
+            fi
+          done
+          exit $failed
 
   windows:
     # 利用者は全員 Windows。パスの区切り（ue4ss\Mods）、OS の言語の取得（ctypes.windll）、
@@ -105,7 +123,10 @@ jobs:
           python -m pip install -r requirements-test.txt
 
       - name: bridge の単体テスト
+        # install.ps1 も Windows PowerShell で動かす。UE4SS は本物も取ってきて、導入と更新を確かめる
         run: python -m pytest bridge -q
+        env:
+          UE4SS_TEST_DOWNLOAD: "1"
 
       - name: bridge の通し確認（--selftest --fake）
         run: python bridge/drg_bridge.py --selftest --fake --dir "$env:RUNNER_TEMP\selftest"

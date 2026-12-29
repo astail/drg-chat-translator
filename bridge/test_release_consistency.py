@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import setup_wizard
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -42,6 +44,21 @@ def test_both_installers_check_the_same_ue4ss_hash() -> None:
     wizard = _read("bridge/setup_wizard.py", r'^UE4SS_SHA256\s*=\s*"([0-9a-f]{64})"')
     ps1 = _read("install.ps1", r'"' + re.escape(version) + r'"\s*=\s*"([0-9a-f]{64})"')
     assert wizard == ps1
+
+
+def test_both_installers_need_the_same_runtime() -> None:
+    """UE4SS に必要な Visual C++ ランタイムと、その入手先が、2つのインストーラでそろっていること。"""
+    assert _read("install.ps1", r'^\$RuntimeVersion = "([^"]+)"') == "%d.%d" % setup_wizard.RUNTIME_VERSION
+    assert _read("install.ps1", r'^\$RuntimeDll = "([^"]+)"') == setup_wizard.RUNTIME_DLL
+    assert _read("install.ps1", r'^\$RuntimeUrl = "([^"]+)"') == setup_wizard.RUNTIME_URL
+
+
+def test_both_installers_treat_ue4ss_the_same() -> None:
+    """無効にするサンプル MOD と、安全側に倒す設定が、2つのインストーラでそろっていること。"""
+    samples = _read("install.ps1", r"^\$SampleMods = @\(([^)]+)\)")
+    assert set(re.findall(r'"([^"]+)"', samples)) == setup_wizard.UE4SS_SAMPLE_MODS
+    safe = _read("install.ps1", r"\$safe = @\{([^}]+)\}")
+    assert dict(re.findall(r'"(\w+)"\s*=\s*"(\w+)"', safe)) == setup_wizard.UE4SS_SAFE_SETTINGS
 
 
 def test_requirements_files_declare_utf8() -> None:

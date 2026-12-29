@@ -17,11 +17,13 @@ settings.ini の DRGT_UI_LANG に残るので、2回目以降の起動でも同�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
 import re
 import shutil
+import struct
 import subprocess
 import urllib.request
 import zipfile
@@ -29,14 +31,24 @@ import zipfile
 import i18n
 from i18n import t
 
-UE4SS_VERSION = "v3.0.1"
+UE4SS_VERSION = "v4.0.0"
 # 上の版の配布 zip の SHA-256。上流がファイルを差し替えても気づけるように、展開する前に
 # 照合する。版を上げるときは install.ps1 の $KnownUE4SSSha256 と一緒に更新する
-UE4SS_SHA256 = "4b47d4bceddd2f561a4e395bfa00924ccfc945af576a2d0c613e6537846c57ec"
+UE4SS_SHA256 = "251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45"
 UE4SS_URL = (
     "https://github.com/UE4SS-RE/RE-UE4SS/releases/download/"
     f"{UE4SS_VERSION}/UE4SS_{UE4SS_VERSION}.zip"
 )
+# 上の版の UE4SS.dll を読み込める、いちばん古い Visual C++ ランタイム。Steam がゲームと一緒に
+# 入れるのは 14.28 で、これでは足りない。install.ps1 の $RuntimeVersion などと一緒に更新する
+RUNTIME_VERSION = (14, 29)
+RUNTIME_DLL = "msvcp140_atomic_wait.dll"
+RUNTIME_URL = "https://aka.ms/vc14/vc_redist.x64.exe"
+# DLL に埋め込まれている版の情報（VS_FIXEDFILEINFO）の先頭。このすぐ後ろに版の番号が続く
+DLL_VERSION_MARK = b"\xbd\x04\xef\xfe\x00\x00\x01\x00"
+# UE4SS の zip の中で、利用者が書き換えるファイル。入れ直すときも、すでにあれば残す。
+# install.ps1 の $UE4SSUserFiles と一緒に更新する
+UE4SS_USER_FILES = ("ue4ss/UE4SS-settings.ini", "ue4ss/Mods/mods.txt")
 MOD_NAME = "DRGTranslate"
 GAME_EXE = "FSD-Win64-Shipping.exe"
 
@@ -179,39 +191,105 @@ def win64_dir(game: str) -> str:
     return os.path.join(game, "FSD", "Binaries", "Win64")
 
 
-def find_ue4ss(game: str) -> str | None:
+def ue4ss_dir(game: str) -> str | None:
+    """UE4SS.dll のあるフォルダ。UE4SS が入っていなければ None。
+
+    v4 は Win64\\ue4ss に、v3 は Win64 に入る。両方にあるときは ue4ss が使われる
+    （v4 の dwmapi.dll が読む順）。設定ファイル・Mods・UE4SS.log もこのフォルダのもの。
+    """
     base = win64_dir(game)
-    for rel in ("UE4SS.dll", os.path.join("ue4ss", "UE4SS.dll")):
-        path = os.path.join(base, rel)
+    for folder in (os.path.join(base, "ue4ss"), base):
+        if os.path.exists(os.path.join(folder, "UE4SS.dll")):
+            return folder
+    return None
+
+
+def find_ue4ss_item(game: str, name: str) -> str | None:
+    """UE4SS が使っている name（設定ファイルや Mods）の場所。無ければ None。
+
+    UE4SS と同じく、UE4SS.dll のあるフォルダを見て、無ければ Win64 を見る。
+    UE4SS を先に消した人でも MOD の場所が分かるよう、DLL が無いときも新しい配置から見る。
+    """
+    base = win64_dir(game)
+    for folder in (ue4ss_dir(game) or os.path.join(base, "ue4ss"), base):
+        path = os.path.join(folder, name)
         if os.path.exists(path):
             return path
     return None
 
 
+def dll_version(path: str) -> tuple[int, int, int] | None:
+    """DLL に埋め込まれている版。入っていなければ None。"""
+    with open(path, "rb") as f:
+        m = re.search(re.escape(DLL_VERSION_MARK) + rb"(.{8})", f.read(), re.S)
+    if m is None:
+        return None
+    minor, major, _, patch = struct.unpack("<4H", m.group(1))
+    return major, minor, patch
+
+
+def ue4ss_outdated(game: str) -> bool:
+    """入っている UE4SS が UE4SS_VERSION より古いか。入っていない・読めないときは False。
+
+    UE4SS.dll に埋め込まれた版で決める。v3.0.1 以前には入っていないので、無ければ古いとみなす。
+    v4.0.0 より後の開発版は 4.0.0 と書かれているので、新しい版を古い版に戻すことはない。
+    """
+    folder = ue4ss_dir(game)
+    if folder is None:
+        return False
+    try:
+        version = dll_version(os.path.join(folder, "UE4SS.dll"))
+    except OSError:
+        return False
+    return version is None or version < tuple(int(n) for n in UE4SS_VERSION[1:].split("."))
+
+
+def runtime_outdated(game: str) -> bool:
+    """この PC の Visual C++ ランタイムでは、UE4SS_VERSION の UE4SS.dll を読み込めないか。
+
+    ゲームが DLL を探すのと同じく、exe のあるフォルダ、System32 の順に見る。Sysnative は、
+    32 ビットのプロセスから見た本物の System32。Windows でなければ分からないので False。
+    """
+    root = os.environ.get("SystemRoot")
+    system = [os.path.join(root, name) for name in ("Sysnative", "System32")] if root else []
+    for folder in (win64_dir(game), *system):
+        with contextlib.suppress(OSError):
+            version = dll_version(os.path.join(folder, RUNTIME_DLL))
+            return version is None or version < RUNTIME_VERSION
+    return bool(system)
+
+
+def download_ue4ss() -> bytes:
+    """UE4SS の配布 zip を取ってきて、SHA-256 を照合して返す。"""
+    with urllib.request.urlopen(UE4SS_URL, timeout=60) as resp:
+        data = resp.read()
+    if hashlib.sha256(data).hexdigest() != UE4SS_SHA256:
+        raise ValueError(t("w.ue4ss.checksum"))
+    return data
+
+
 def install_ue4ss(game: str) -> bool:
     step(3, t("w.step.ue4ss"))
-    found = find_ue4ss(game)
-    if found:
-        ok(t("w.ue4ss.found", path=found))
+    undo_ue4ss_update(game)
+    target = win64_dir(game)
+    folder = ue4ss_dir(game)
+    # dwmapi.dll.new があれば、前に入れている途中で止まっている（extract_ue4ss を参照）
+    if folder and not os.path.exists(os.path.join(target, "dwmapi.dll.new")):
+        ok(t("w.ue4ss.found", path=os.path.join(folder, "UE4SS.dll")))
+        update_ue4ss(game, lambda text: print(f"    {text}"), warn)
         harden_ue4ss(game)
         return True
 
     warn(t("w.ue4ss.missing"))
-    print(f"    {t('w.ue4ss.source', url=UE4SS_URL)}")
-    if not ask_yes(t("w.ue4ss.ask")):
-        print(f"    {t('w.ue4ss.cancel')}")
+    if runtime_outdated(game):  # 入れると、ゲームが起動しなくなる（extract_ue4ss を参照）
+        warn(t("w.ue4ss.runtime", new=UE4SS_VERSION, url=RUNTIME_URL))
         return False
-
-    target = win64_dir(game)
+    print(f"    {t('w.ue4ss.source', url=UE4SS_URL)}")
+    print(f"    {t('w.ue4ss.downloading')}")
     try:
-        print(f"    {t('w.ue4ss.downloading')}")
-        with urllib.request.urlopen(UE4SS_URL, timeout=60) as resp:
-            data = resp.read()
-        if hashlib.sha256(data).hexdigest() != UE4SS_SHA256:
-            raise ValueError(t("w.ue4ss.checksum"))
+        data = download_ue4ss()
         print(f"    {t('w.ue4ss.extracting', kb=len(data) // 1024)}")
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            z.extractall(target)
+        extract_ue4ss(target, data)
     except Exception as exc:  # noqa: BLE001
         warn(t("w.failed", err=exc))
         print(f"    {t('w.ue4ss.manual')}")
@@ -220,8 +298,112 @@ def install_ue4ss(game: str) -> bool:
         return False
 
     ok(t("w.ue4ss.done", path=target))
+    # DLL だけ消して入れ直した人など。前の配置の MOD は、黙って読まれなくなる
+    unused = os.path.join(target, "Mods")
+    left = other_mods(unused)
+    if left:
+        warn(t("w.ue4ss.old_mods", old=unused, names=", ".join(left), new=mods_dir(game)))
     harden_ue4ss(game)
     return True
+
+
+def extract_ue4ss(target: str, data: bytes) -> None:
+    """配布 zip を展開する。途中で失敗しても、ゲームは起動できるままにする。
+
+    v4 の dwmapi.dll は、UE4SS.dll を読み込めないとゲームを終わらせる。だから最後に置く。
+    UE4SS.dll はその直前。2つとも .new に書き終えてから、名前を変えて置く。どこで窓を閉じられても、
+    UE4SS.dll が無いか dwmapi.dll.new が残っているので、次は入れ直しになる。
+    """
+    dlls = ("ue4ss/UE4SS.dll", "dwmapi.dll")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        skip = {n for n in UE4SS_USER_FILES if os.path.exists(os.path.join(target, n))}
+        skip |= set(dlls)
+        try:
+            z.extractall(target, [n for n in z.namelist() if n not in skip])
+            for name in dlls:
+                with open(os.path.join(target, name + ".new"), "wb") as f:
+                    f.write(z.read(name))
+            for name in dlls:
+                dll = os.path.join(target, name)
+                os.replace(dll + ".new", dll)
+                if not os.path.exists(dll):  # ウイルス対策ソフトがすぐに隔離することがある
+                    raise FileNotFoundError(dll)
+        except BaseException:
+            # UE4SS.dll を残すと、次は導入済みとみなされ、dwmapi.dll が無いままになる
+            for name in ("ue4ss/UE4SS.dll", *(name + ".new" for name in dlls)):
+                with contextlib.suppress(OSError):
+                    os.remove(os.path.join(target, name))
+            raise
+
+
+def update_ue4ss(game: str, info, alert) -> None:
+    """入っている UE4SS が古ければ、聞かずに UE4SS_VERSION に入れ替える。
+
+    セットアップと、ふだんの起動（drg_bridge.update_ue4ss）の両方から呼ぶ。info と alert は
+    文言の出し先。MOD は前の版でも動くので、できなかったときは知らせるだけで、今のまま続ける。
+    """
+    undo_ue4ss_update(game)
+    if ue4ss_dir(game) is None:
+        # ウイルス対策ソフトが消したものを、起動するたびに置き直すことはしない
+        alert(t("w.ue4ss.gone"))
+        return
+    outdated = ue4ss_outdated(game)
+    if runtime_outdated(game):
+        problem = t("w.ue4ss.runtime", new=UE4SS_VERSION, url=RUNTIME_URL)
+        alert(t("w.ue4ss.update_failed", new=UE4SS_VERSION, err=problem) if outdated else problem)
+        return
+    if not outdated:
+        return
+    info(t("w.ue4ss.updating", new=UE4SS_VERSION))
+    try:
+        replace_ue4ss_dll(game, download_ue4ss())
+    except Exception as exc:  # noqa: BLE001
+        alert(t("w.ue4ss.update_failed", new=UE4SS_VERSION, err=exc))
+        return
+    info(t("w.ue4ss.updated", new=UE4SS_VERSION))
+    others = other_mods(mods_dir(game))
+    if others:
+        # C++ の MOD は UE4SS の版ごとに作り直しが要る。急に落ちるようになっても原因が分かるように
+        alert(t("w.ue4ss.update_others", names=", ".join(others), new=UE4SS_VERSION))
+
+
+def replace_ue4ss_dll(game: str, data: bytes) -> None:
+    """UE4SS.dll だけを、置き場所は前のまま、zip の中のものに入れ替える。前のものは .bak に残す。
+
+    zip をそのまま展開すると Win64\\ue4ss ができて、そちらの Mods と設定ファイルが使われ、
+    Win64\\Mods に入れてある他の MOD が黙って読まれなくなる。dwmapi.dll は UE4SS.dll を読み込む
+    だけなので、前の版のままでよい（この更新のしかたは、公式のリリースノートで認められている）。
+    """
+    dll = os.path.join(ue4ss_dir(game), "UE4SS.dll")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        content = z.read("ue4ss/UE4SS.dll")
+    try:
+        with open(dll + ".new", "wb") as f:
+            f.write(content)
+        # 上書きではなく、名前を変えてから置く。ゲームの起動中（DLL を読み込み中）でもできる
+        os.replace(dll, dll + ".bak")
+        os.replace(dll + ".new", dll)
+    except BaseException:
+        # .new がウイルス対策ソフトに隔離されて消えていると、undo_ue4ss_update では戻らない
+        with contextlib.suppress(OSError):
+            if not os.path.exists(dll):
+                os.replace(dll + ".bak", dll)
+        undo_ue4ss_update(game)
+        raise
+
+
+def undo_ue4ss_update(game: str) -> None:
+    """UE4SS.dll の入れ替えが途中で止まっていたら（.new が残っていたら）、前のものに戻す。
+
+    失敗したときのほか、入れ替えている間に窓を閉じられた場合のために、次の起動でも呼ぶ。
+    """
+    for folder in (os.path.join(win64_dir(game), "ue4ss"), win64_dir(game)):
+        dll = os.path.join(folder, "UE4SS.dll")
+        with contextlib.suppress(OSError):
+            if os.path.exists(dll + ".new"):
+                if not os.path.exists(dll):
+                    os.replace(dll + ".bak", dll)
+                os.remove(dll + ".new")
 
 
 UE4SS_SAFE_SETTINGS = {
@@ -260,11 +442,12 @@ def write_text_atomic(path: str, text: str) -> None:
 
 def harden_ue4ss(game: str) -> None:
     """UE4SS-settings.ini を安全側に倒す。"""
-    path = os.path.join(win64_dir(game), "UE4SS-settings.ini")
-    if not os.path.exists(path):
+    path = find_ue4ss_item(game, "UE4SS-settings.ini")
+    if path is None:
         return
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
+        # v3.0.1 のファイルには BOM が付いている。install.ps1 と同じく、外して書く
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
             lines = f.read().splitlines()
     except OSError as exc:  # noqa: BLE001
         warn(t("w.ue4ss.read_failed", err=exc))
@@ -289,21 +472,29 @@ def harden_ue4ss(game: str) -> None:
 
 
 def existing_mods_dir(game: str) -> str | None:
-    base = win64_dir(game)
-    for rel in ("ue4ss\\Mods", "Mods"):
-        path = os.path.join(base, rel)
-        if os.path.exists(path):
-            return path
-    return None
+    return find_ue4ss_item(game, "Mods")
 
 
 def mods_dir(game: str) -> str:
+    """UE4SS が MOD を読むフォルダ。無ければ作る。"""
     path = existing_mods_dir(game)
-    if path:
-        return path
-    path = os.path.join(win64_dir(game), "Mods")
-    os.makedirs(path, exist_ok=True)
+    if path is None:
+        folder = ue4ss_dir(game) or os.path.join(win64_dir(game), "ue4ss")
+        path = os.path.join(folder, "Mods")
+        os.makedirs(path, exist_ok=True)
     return path
+
+
+def other_mods(mods: str) -> list[str]:
+    """mods の中の、利用者が自分で入れた MOD（UE4SS 同梱のものと DRGTranslate を除く）。"""
+    ours = {MOD_NAME.lower(), f"{MOD_NAME}.bak".lower()}
+    known = UE4SS_SAMPLE_MODS | {"shared", "keybinds"} | ours
+    try:
+        names = sorted(os.listdir(mods))
+    except OSError:
+        return []
+    return [name for name in names
+            if name.lower() not in known and os.path.isdir(os.path.join(mods, name))]
 
 
 def installed_mod_version(game: str) -> str | None:

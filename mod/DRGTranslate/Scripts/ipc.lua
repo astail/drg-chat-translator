@@ -38,12 +38,25 @@ local function join(dir, name)
     return dir .. SEP .. name
 end
 
-local function file_size(path)
-    local f = io.open(path, "rb")
-    if not f then return nil end
-    local size = f:seek("end")
-    f:close()
-    return size
+-- 通信用のファイルは開いたままにして読み書きする。Windows では、開くたびにウイルス対策の
+-- 検査を待つことがある（Defender では、bridge が書き換えたファイルなら1回 約5ms、ゲームの
+-- 起動中は2秒ほど）。UE4SS v4 ではゲームスレッドで開くので、待った分だけゲームが止まる
+local files = {}
+
+local function open_kept(path, mode)
+    if not files[path] then
+        local f = io.open(path, mode)
+        -- バッファを使うと、読み直しても前に読んだ中身が返ることがある。書くほうも、すぐ相手に見えるように
+        if f then f:setvbuf("no") end
+        files[path] = f
+    end
+    return files[path]
+end
+
+--- 閉じる。読み書きに失敗したときに呼び、次に使うときに開き直させる。
+local function close_kept(path)
+    if files[path] then files[path]:close() end
+    files[path] = nil
 end
 
 local function truncate(path)
@@ -73,6 +86,7 @@ function M.init(dir_override)
         os.execute(string.format('mkdir -p "%s" 2>/dev/null', dir))
     end
 
+    for path in pairs(files) do close_kept(path) end
     path_to_bridge = join(dir, "to_bridge.txt")
     path_to_game   = join(dir, "to_game.txt")
     path_alive     = join(dir, "bridge.alive")
@@ -80,6 +94,11 @@ function M.init(dir_override)
 
     truncate(path_to_bridge)
     truncate(path_to_game)
+    -- MOD の読み込みはゲームスレッドの外で行われるので、ここで開いておく
+    open_kept(path_to_bridge, "ab")
+    open_kept(path_to_game, "rb")
+    open_kept(path_alive, "rb")
+    open_kept(path_game_alive, "wb")
     read_offset = 0
     pending = {}
     outbox = {}
@@ -112,16 +131,15 @@ function M.flush()
     -- 最後に outbox を空にするときに捨ててしまわないため
     local batch = outbox
     outbox = {}
-    local f = io.open(path_to_bridge, "ab")
-    if not f then
+    local f = open_kept(path_to_bridge, "ab")
+    if not (f and f:write(table.concat(batch))) then
+        close_kept(path_to_bridge)
         for _, line in ipairs(outbox) do batch[#batch + 1] = line end
         outbox = batch
-        U.log_once("flush_failed", "Could not open %s for writing; retrying every tick",
+        U.log_once("flush_failed", "Could not write to %s; retrying every tick",
             tostring(path_to_bridge))
         return
     end
-    f:write(table.concat(batch))
-    f:close()
     U.dbg("-> %d line(s)", #batch)
 end
 
@@ -172,22 +190,24 @@ local function dispatch(fields)
     if h then h(fields) end
 end
 
---- to_game.txt の未読分を読んで処理する。ゲームスレッド外から呼ばれる想定。
+--- to_game.txt の未読分を読んで処理する。ポーリングループからのみ呼ぶこと
+--- （UE4SS v4 ではゲームスレッド、v3 ではゲームスレッドの外で動く）。
 function M.poll()
     if not path_to_game then return end
 
-    local size = file_size(path_to_game)
-    if size == nil then return end
+    local f = open_kept(path_to_game, "rb")
+    local size = f and f:seek("end")
+    if size == nil then
+        close_kept(path_to_game)
+        return
+    end
     if size < read_offset then
         read_offset = 0
     end
     if size == read_offset then return end
 
-    local f = io.open(path_to_game, "rb")
-    if not f then return end
     f:seek("set", read_offset)
     local chunk = f:read("a") or ""
-    f:close()
 
     local last_nl = chunk:match("^.*()\n")
     if not last_nl then return end
@@ -208,10 +228,12 @@ end
 --- こちらの生存を bridge に知らせる。bridge.alive と対称。
 function M.beat(version)
     if not path_game_alive then return end
-    local f = io.open(path_game_alive, "wb")
-    if not f then return end
-    f:write(string.format("%s %d\n", tostring(version or "?"), os.time()))
-    f:close()
+    local f = open_kept(path_game_alive, "wb")
+    -- 毎回同じ長さなので、先頭から上書きすれば前の中身は残らない
+    if not (f and f:seek("set", 0)
+            and f:write(string.format("%s %d\n", tostring(version or "?"), os.time()))) then
+        close_kept(path_game_alive)
+    end
 end
 
 --- bridge とつながったとき（つながり直したとき・bridge が入れ替わったときも）に呼ぶ関数。
@@ -232,13 +254,13 @@ end
 --- bridge が動いているか。
 function M.check_alive()
     local fresh = false
-    local boot = nil
-    local f = path_alive and io.open(path_alive, "rb")
+    local boot, content = nil, nil
+    local f = path_alive and open_kept(path_alive, "rb")
     if f then
-        local content = f:read("l") or ""
-        f:close()
+        f:seek("set", 0)
+        content = f:read("a")
         local ts
-        ts, boot = read_alive(content)
+        ts, boot = read_alive(content or "")
         if ts then
             local age = os.time() - ts
             fresh = (age >= -5 and age <= 10)
@@ -261,6 +283,9 @@ function M.check_alive()
         return true
     end
 
+    -- 開いたままだと、bridge が終わるときに bridge.alive を消せない。空のときは閉じない。
+    -- bridge が書き直している途中に読んだだけで、閉じると次の回に開くのを待つことになる
+    if content ~= "" then close_kept(path_alive) end
     alive_miss = alive_miss + 1
     if M.connected and alive_miss > 3 then
         M.connected = false

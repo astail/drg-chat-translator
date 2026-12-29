@@ -74,8 +74,8 @@ README.txt            간단한 안내
 LICENSE               라이선스(MIT)
 ```
 
-**`DRGTranslate.exe` 를 더블클릭하기만 하면 됩니다.** 따로 설치할 것은 없습니다.
-준비할 것은 **번역 서비스의 API 키뿐**입니다
+**`DRGTranslate.exe` 를 더블클릭하기만 하면 됩니다.** 보통은 따로 설치할 것이 없습니다
+(PC 의 Visual C++ 런타임이 오래되었다면 업데이트를 안내합니다). 준비할 것은 **번역 서비스의 API 키뿐**입니다
 ([시작하기 전에](#시작하기-전에-번역-서비스-api-키-준비)).
 
 첫 실행 때 다음 순서로 안내합니다. **먼저 언어를 묻고, 그 뒤의 안내는 고른 언어로
@@ -97,7 +97,8 @@ LICENSE               라이선스(MIT)
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] UE4SS 를 확인하는 중입니다
     !!  UE4SS 가 설치되어 있지 않습니다. 모드 동작에 필요합니다.
-    지금 다운로드해서 설치할까요? (Y/n):
+    다운로드 중...
+    OK  설치했습니다: ...\FSD\Binaries\Win64
 [4] 모드를 복사하는 중입니다
     OK  ...\Mods\DRGTranslate
     OK  mods.txt 에 등록했습니다 (DRGTranslate : 1)
@@ -141,6 +142,18 @@ LICENSE               라이선스(MIT)
 그때는 검은 창의 안내대로 게임을 종료하고, `settings.ini` 를 지운 뒤
 `DRGTranslate.exe` 를 다시 실행하세요.
 
+**UE4SS(모드를 동작시키는 외부 도구)도 v4.0.0 보다 오래됐으면 자동으로 업데이트합니다.** v0.8.4 이하의
+DRGTranslate 가 설치한 v3.0.1 이 여기에 해당합니다. `DRGTranslate.exe` 를 실행하면 공식 릴리스에서
+받아 교체하고, 검은 창에 "UE4SS 를 v4.0.0 버전으로 업데이트했습니다"라고 나옵니다. 게임이 실행 중이면
+다음에 실행할 때부터 사용됩니다. 교체되는 것은 `UE4SS.dll` 뿐이고(이전 파일은 `UE4SS.dll.bak` 으로 남겨
+둡니다), 다른 모드와 설정은 그대로입니다. PC 의 Visual C++ 런타임이 오래되었으면 업데이트할 수 없으니,
+검은 창의 안내에 따라 새 버전을 설치하세요(그때까지는 이전 버전 그대로 동작합니다).
+
+다만 다른 모드가 v4.0.0 을 지원하지 않으면 게임이 튕기거나 그 모드가 동작하지 않을 수 있습니다(C++ 로
+만든 모드는 UE4SS 버전에 맞게 다시 빌드해야 합니다). 그 모드의 새 버전을 설치하세요. 꼭 v3.0.1 로
+되돌려야 한다면, 게임을 종료하고 `UE4SS.dll` 을 지운 뒤 `UE4SS.dll.bak` 의 이름을 `UE4SS.dll` 로 되돌리세요.
+DRGTranslate 도 v0.8.4 를 사용하세요(새 DRGTranslate 는 실행할 때마다 업데이트합니다).
+
 > **백신 프로그램 경고에 대해**
 >
 > 이 exe 는 서명되어 있지 않아 Windows Defender 나 일부 보안 소프트웨어가 경고를 낼 수
@@ -150,6 +163,19 @@ LICENSE               라이선스(MIT)
 
 `settings.ini`(설정과 API 키)와 `cache.json` 은 **exe 와 같은 폴더**에 만들어집니다.
 쓰기가 가능한 곳에 두세요(`Program Files` 안 등은 피하세요).
+
+### 그만 쓸 때
+
+1. 게임과 `DRGTranslate.exe` 를 종료합니다.
+2. 게임 폴더의 `FSD\Binaries\Win64` 에 있는 `dwmapi.dll` 을 삭제합니다. UE4SS 가 로드되지 않아 순정 게임으로
+   돌아갑니다. 다른 모드도 UE4SS 로 쓰고 있다면 이 파일은 그대로 두고, `Mods` 폴더
+   (`Win64\ue4ss\Mods` 또는 `Win64\Mods`) 안의 `DRGTranslate` 와 `DRGTranslate.bak` 만 삭제하세요.
+3. `DRGTranslate.exe` 가 있는 폴더와 `%APPDATA%\DRGTranslate` 를 삭제합니다
+   (`settings.ini` 에는 API 키가 들어 있습니다).
+
+남은 UE4SS 파일은 그대로 두어도 아무 일도 하지 않으며, 삭제해도 됩니다. `Win64` 의 `ue4ss` 폴더, 또는 v3.0.1
+에서 업데이트한 경우 `Win64` 바로 아래의 `UE4SS.dll` · `UE4SS.dll.bak` · `UE4SS-settings.ini` · `UE4SS.log` ·
+`Mods` 입니다.
 
 ---
 
@@ -443,8 +469,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ### `config.lua` — 게임 안에서의 동작
 
-게임 폴더의 `FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua` 에 있습니다
-(UE4SS 버전에 따라서는 `Win64\ue4ss\Mods\...`).
+게임 폴더의 `FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua` 에 있습니다
+(v0.8.4 이하의 DRGTranslate 로 UE4SS 를 설치했다면 `Win64\Mods\...`).
 
 | 항목 | 설명 |
 |---|---|
@@ -467,6 +493,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   중계 · F9 전환 · 일본어/한국어/중국어 표시까지는 확인했습니다.
 - 영어로 친 말을 일본어 · 한국어로 번역하는 설정([언어 바꾸기](#언어-바꾸기))도 실제
   환경에서 확인했습니다.
+- UE4SS 는 v4.0.0(새로 설치한 경우와 v3.0.1 에서 업데이트한 경우)과 v3.0.1 모두, 실제 환경(솔로 호스트)에서
+  송신 · 수신 번역 · F9 전환을 확인했습니다.
 - DeepL / Claude / OpenAI 세 가지 모두 실제로 번역되는 것을 확인했습니다.
 - 처음 실행할 때의 질문과 검은 창 메시지는, 배포와 같은 방법으로 빌드한 exe 를 Windows 에서 실행해
   6개 언어 모두 확인했습니다.
@@ -480,14 +508,17 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ## 문제 해결
 
+> 아래에 나오는 `Win64\ue4ss` 는, v0.8.4 이하의 DRGTranslate 로 UE4SS 를 설치했다면 `Win64` 로
+> 바꿔 읽으세요(그 뒤에 UE4SS 를 업데이트했어도 같습니다).
+
 **게임이 실행 직후에 튕긴다(EXCEPTION_ACCESS_VIOLATION)**
 : 먼저 모드를 분리해 봅니다. `FSD\Binaries\Win64\dwmapi.dll` 의 이름을
   `dwmapi.dll.off` 로 바꾸면 UE4SS 째로 꺼져 순정 게임으로 돌아갑니다. 이걸로 해결되면
   튕김은 UE4SS 쪽입니다. 다음을 확인하세요.
 
-  1. `UE4SS-settings.ini` 의 `bUseUObjectArrayCache` 가 `false` 인지. `true` 면 UE4SS 가
-     오래된 객체의 포인터를 읽어 튕길 수 있습니다.
-  2. `Mods\mods.txt` 에서 UE4SS 에 포함된 예제 모드(`ConsoleEnablerMod`,
+  1. `Win64\ue4ss\UE4SS-settings.ini` 의 `bUseUObjectArrayCache` 가 `false` 인지. `true` 면
+     UE4SS 가 오래된 객체의 포인터를 읽어 튕길 수 있습니다.
+  2. `Win64\ue4ss\Mods\mods.txt` 에서 UE4SS 에 포함된 예제 모드(`ConsoleEnablerMod`,
      `BPModLoaderMod` 등)가 `: 0` 인지. 번역에는 불필요하고 엔진 내부를 건드리므로 튕김의
      원인이 되기 쉽습니다.
 
@@ -496,21 +527,37 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
   해결됩니다.
   그래도 튕긴다면 `mods.txt` 의 `DRGTranslate : 1` 을 `: 0` 으로 바꿔 실행해, 모드 본체가
   원인인지 확인하세요.
+  UE4SS 가 업데이트된 뒤부터 튕긴다면 다른 모드가 v4.0.0 을 지원하는지 확인하세요
+  ([새 버전으로 업데이트할 때](#새-버전으로-업데이트할-때)).
 
   참고로 v0.2.2 에는 실행 직후 튕기는 문제가 있었습니다. v0.2.3 에서 해결되었습니다.
 
 **모드가 로드되지 않는다**
-: `FSD\Binaries\Win64` 에 `dwmapi.dll` 과 `UE4SS.dll` 이 있는지 확인하세요.
-  `Mods\mods.txt` 에 `DRGTranslate : 1` 줄이 필요합니다.
-  로드 상황은 같은 폴더의 `UE4SS.log` 에 나옵니다(실행할 때마다 새로 쓰입니다).
+: `FSD\Binaries\Win64` 에 `dwmapi.dll` 이, `FSD\Binaries\Win64\ue4ss` 에 `UE4SS.dll` 이 있는지
+  확인하세요. `Win64\ue4ss\Mods\mods.txt` 에 `DRGTranslate : 1` 줄이 필요합니다.
+  로드 상황은 `Win64\ue4ss\UE4SS.log` 에 나옵니다(실행할 때마다 새로 쓰입니다).
   UE4SS 의 별도 콘솔 창은 안정성을 위해 기본적으로 꺼 두었습니다. 보고 싶다면
-  `UE4SS-settings.ini` 의 `GuiConsoleEnabled` 를 `1` 로 하세요.
+  `Win64\ue4ss\UE4SS-settings.ini` 의 `GuiConsoleEnabled` 를 `1` 로 하세요.
+
+**`Failed to load UE4SS.dll` 이라고 나오고 게임이 시작되지 않는다**
+: `UE4SS.dll` 이 있는데도 나온다면 PC 의 Visual C++ 런타임이 오래되어 불러오지 못하는 것입니다(다음 항목).
+
+  `UE4SS.dll` 이 없어졌다면 백신 프로그램이 격리했을 수 있습니다. 격리되었다면 복원하고
+  예외로 등록하세요. 그렇지 않다면 `settings.ini` 를 지운 뒤 `DRGTranslate.exe` 를 실행해, 처음과 같은
+  질문에 다시 답하면 다시 설치됩니다.
+
+  우선 게임만 하고 싶다면 `FSD\Binaries\Win64\dwmapi.dll` 의 이름을 `dwmapi.dll.off` 로 바꾸세요.
+
+**"Visual C++ 런타임이 오래되어 UE4SS v4.0.0 버전을 불러올 수 없습니다"라고 나온다**
+: Microsoft 의 [최신 Visual C++ 런타임(x64)](https://aka.ms/vc14/vc_redist.x64.exe)을 설치한 뒤
+  `DRGTranslate.exe` 를 다시 실행하세요. UE4SS v4.0.0 에는 14.29 이상이 필요한데, Steam 이 게임과 함께
+  설치하는 것은 14.28 입니다.
 
 **UE4SS 로그에 `Lost the bridge` 라고 나온다**
 : `DRGTranslate.exe` 가 동작하고 있지 않습니다. 게임보다 먼저 실행하세요.
 
 **번역이 표시되지 않는다**
-: `FSD\Binaries\Win64\UE4SS.log` 에 `hook registered: ...` 이 세 줄 나오는지 확인하세요.
+: `FSD\Binaries\Win64\ue4ss\UE4SS.log` 에 `hook registered: ...` 이 세 줄 나오는지 확인하세요.
   나오지 않는다면 게임 업데이트로 함수 이름이 바뀌었을 가능성이 있습니다.
   더 자세히 보려면 `config.lua` 의 `debug = true` 로 하세요.
   표시만 안 되는 경우에는 `settings.ini` 의 `DRGT_OVERLAY_ENABLED=true` 로 하면 작은 창에
@@ -580,7 +627,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 | | 라이선스 | 취급 |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **포함하지 않았습니다.** 처음 실행할 때 공식 릴리스에서 받습니다 |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **포함하지 않았습니다.** 설치되어 있지 않거나 오래됐을 때 공식 릴리스에서 받습니다 |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 미설정 | 코드는 가져오지 않았습니다. 아래 참조 |
 | DeepL / Anthropic / OpenAI | 각 사의 이용 약관 | API 키는 이용자가 준비합니다. 각 사의 약관 준수는 이용자의 책임입니다 |
 

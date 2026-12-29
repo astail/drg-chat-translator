@@ -9,6 +9,7 @@ zip を展開して settings.ini だけ前のフォルダから持ってくる�
 from __future__ import annotations
 
 import logging
+import threading
 
 import pytest
 
@@ -55,6 +56,19 @@ def test_old_mod_is_replaced(game, caplog) -> None:
     assert any("0.0.1" in r.getMessage() and VERSION in r.getMessage() for r in caplog.records)
 
 
+def test_mod_in_the_new_layout_is_replaced(game) -> None:
+    """UE4SS v4 は Win64\\ue4ss\\Mods を読む。前の配置の残りがあっても、読まれるほうを入れ替えること。"""
+    _, old_mods = game
+    mods = old_mods.parent / "ue4ss" / "Mods"
+    _install(old_mods, "0.0.1")
+    _install(mods, "0.0.2")
+    (mods.parent / "UE4SS.dll").write_bytes(b"")
+    update_mod()
+    main_lua = f"{MOD_NAME}/Scripts/main.lua"
+    assert (mods / main_lua).read_text(encoding="utf-8") == _main_lua(VERSION)
+    assert (old_mods / main_lua).read_text(encoding="utf-8") == _main_lua("0.0.1")
+
+
 def test_same_version_is_left_alone(game) -> None:
     _, mods = game
     _install(mods, VERSION)
@@ -71,6 +85,40 @@ def test_nothing_is_installed_without_a_mod(game) -> None:
 
 def test_game_not_found_does_nothing() -> None:
     update_mod()  # conftest で find_game は None。例外にならないこと
+
+
+def test_translation_starts_before_ue4ss_is_updated(isolated, monkeypatch) -> None:
+    """UE4SS は数MB あるので、取ってくるのを待たずに翻訳を始めること。"""
+    updating, release = threading.Event(), threading.Event()
+    log: list[str] = []
+
+    def slow_update() -> None:
+        updating.set()
+        release.wait(5)
+        log.append("UE4SS を更新した")
+
+    def run_loop(self) -> None:
+        assert updating.wait(5)
+        log.append("翻訳を始めた")
+        release.set()
+
+    monkeypatch.setattr(drg_bridge, "update_ue4ss", slow_update)
+    monkeypatch.setattr(drg_bridge.Bridge, "run_loop", run_loop)
+    ini = isolated / "settings.ini"
+    ini.write_text("DRGT_PROVIDER=deepl\nDEEPL_AUTH_KEY=dummy:fx\n", encoding="utf-8")
+    assert drg_bridge.main(["--no-overlay", "--config", str(ini),
+                            "--dir", str(isolated / "ipc")]) == 0
+    assert log[0] == "翻訳を始めた"
+
+
+def test_fake_does_not_touch_the_game_folder(isolated, monkeypatch) -> None:
+    """--fake（開発用の試運転）では、本物のゲームフォルダの MOD も UE4SS も入れ替えないこと。"""
+    touched: list[str] = []
+    monkeypatch.setattr(drg_bridge, "update_mod", lambda: touched.append("MOD"))
+    monkeypatch.setattr(drg_bridge, "update_ue4ss", lambda: touched.append("UE4SS"))
+    monkeypatch.setattr(drg_bridge.Bridge, "run_loop", lambda self: None)
+    assert drg_bridge.main(["--fake", "--no-overlay", "--dir", str(isolated / "ipc")]) == 0
+    assert touched == []
 
 
 def test_failed_copy_keeps_old_mod_and_warns(game, monkeypatch, caplog) -> None:

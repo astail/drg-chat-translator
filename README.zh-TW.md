@@ -70,8 +70,8 @@ README.txt            簡單的指引
 LICENSE               授權（MIT）
 ```
 
-**只要按兩下 `DRGTranslate.exe`。** 沒有別的東西需要安裝。你要準備的只有**翻譯服務的 API
-金鑰**（[開始之前](#開始之前準備翻譯服務的-api-金鑰)）。
+**只要按兩下 `DRGTranslate.exe`。** 一般沒有別的東西需要安裝（如果電腦上的 Visual C++ 執行階段程式庫
+太舊，會提示你更新）。你要準備的只有**翻譯服務的 API 金鑰**（[開始之前](#開始之前準備翻譯服務的-api-金鑰)）。
 
 首次啟動時會依下列順序引導。**先問語言，之後的說明都用你選的語言顯示。**
 
@@ -91,7 +91,8 @@ LICENSE               授權（MIT）
     OK  G:\SteamLibrary\steamapps\common\Deep Rock Galactic
 [3] 正在檢查 UE4SS
     !!  尚未安裝 UE4SS。MOD 需要它才能運作。
-    現在下載並安裝嗎？ (Y/n):
+    正在下載...
+    OK  已安裝: ...\FSD\Binaries\Win64
 [4] 正在複製 MOD
     OK  ...\Mods\DRGTranslate
     OK  已寫入 mods.txt（DRGTranslate : 1）
@@ -133,6 +134,17 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 如果找不到遊戲資料夾（例如遊戲位置是你手動輸入的），MOD 不會自動更換。這時請依照黑色視窗的
 提示，關閉遊戲，刪除 `settings.ini`，再重新啟動 `DRGTranslate.exe`。
 
+**UE4SS（讓 MOD 運作的外部工具）如果比 v4.0.0 舊，也會自動更新。** v0.8.4 或更早版本的 DRGTranslate
+裝入的 v3.0.1 就屬於這種情況。啟動 `DRGTranslate.exe` 後，它會從官方發布頁下載並替換，黑色視窗中會顯示
+「已把 UE4SS 更新到 v4.0.0」。如果遊戲正在執行，下次啟動時生效。被替換的只有 `UE4SS.dll`
+（舊檔案保留為 `UE4SS.dll.bak`），其他 MOD 和設定維持不變。如果電腦上的 Visual C++ 執行階段程式庫太舊，就無法
+更新，請依黑色視窗中的提示安裝新版（在此之前，舊版 UE4SS 仍可正常使用）。
+
+不過，如果其他 MOD 不支援 v4.0.0，遊戲可能會當掉，或者那個 MOD 可能無法運作（用 C++ 撰寫的 MOD 需要
+針對 UE4SS 的版本重新編譯）。請安裝該 MOD 的新版本。如果一定要換回 v3.0.1，請關閉遊戲，刪除 `UE4SS.dll`，
+再把 `UE4SS.dll.bak` 改名為 `UE4SS.dll`，並且 DRGTranslate 也使用 v0.8.4（新版 DRGTranslate 每次啟動都會
+更新 UE4SS）。
+
 > **關於防毒軟體的警告**
 >
 > 這個 exe 沒有簽章，因此 Windows Defender 和部分安全軟體可能會發出警告。這是用
@@ -141,6 +153,17 @@ MOD 從 0.8.1 更新到 0.8.2」的訊息）。舊的 MOD 保留在 `Mods\DRGTra
 
 `settings.ini`（設定和 API 金鑰）與 `cache.json` 會建立在 **exe 所在的同一資料夾**。
 請放在可寫入的位置（避免放在 `Program Files` 之類的目錄裡）。
+
+### 不再使用時
+
+1. 關閉遊戲和 `DRGTranslate.exe`。
+2. 刪除遊戲資料夾 `FSD\Binaries\Win64` 裡的 `dwmapi.dll`。UE4SS 不再載入，回到原版遊戲。如果還有其他 MOD
+   也靠 UE4SS 執行，請保留它，只刪除 `Mods` 資料夾（`Win64\ue4ss\Mods` 或 `Win64\Mods`）裡的
+   `DRGTranslate` 和 `DRGTranslate.bak`。
+3. 刪除 `DRGTranslate.exe` 所在的資料夾和 `%APPDATA%\DRGTranslate`（`settings.ini` 裡有 API 金鑰）。
+
+剩下的 UE4SS 檔案留著也不會做任何事，也可以刪除：`Win64` 裡的 `ue4ss` 資料夾；如果是從 v3.0.1 更新的，則是
+`Win64` 底下的 `UE4SS.dll`、`UE4SS.dll.bak`、`UE4SS-settings.ini`、`UE4SS.log` 和 `Mods`。
 
 ---
 
@@ -421,8 +444,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ### `config.lua` — 遊戲內的行為
 
-位於遊戲資料夾的 `FSD\Binaries\Win64\Mods\DRGTranslate\Scripts\config.lua`
-（某些 UE4SS 版本是 `Win64\ue4ss\Mods\...`）。
+位於遊戲資料夾的 `FSD\Binaries\Win64\ue4ss\Mods\DRGTranslate\Scripts\config.lua`
+（如果 UE4SS 是由 v0.8.4 或更早版本的 DRGTranslate 裝入的，則是 `Win64\Mods\...`）。
 
 | 項目 | 說明 |
 |---|---|
@@ -443,6 +466,8 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 - 直接使用發布的 exe，在實機上（單人房主）已確認日語的發送、接收翻譯、轉發、F9 切換以及
   日語/韓語/中文的顯示。
 - 把用英語打的發言翻成日語、韓語的設定（[變更語言](#變更語言)）也在實機上確認過。
+- UE4SS v4.0.0（全新安裝，以及從 v3.0.1 更新）和 v3.0.1，都已在實機上（單人房主）確認發送、接收翻譯和
+  F9 切換。
 - DeepL / Claude / OpenAI 三者都已確認可以實際翻譯。
 - 第一次啟動時的問題和黑色視窗的訊息，已用與發布相同方式建置的 exe 在 Windows 上逐一驗證了 6 種語言。
 - 已確認遊戲的語言設定裡有繁體中文和俄語的選項（來自遊戲本身的資料）。
@@ -454,35 +479,52 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 ## 疑難排解
 
+> 如果 UE4SS 是由 v0.8.4 或更早版本的 DRGTranslate 裝入的，請把下文的 `Win64\ue4ss` 看作 `Win64`
+> （之後更新過 UE4SS 也一樣）。
+
 **遊戲啟動後立刻當掉（EXCEPTION_ACCESS_VIOLATION）**
 : 先把 MOD 分離出來排查。把 `FSD\Binaries\Win64\dwmapi.dll` 改名為 `dwmapi.dll.off`，
   UE4SS 會整個停用，回到原版遊戲。如果這樣就好了，表示當掉出在 UE4SS 那一側。請確認以下
   兩點。
 
-  1. `UE4SS-settings.ini` 的 `bUseUObjectArrayCache` 是否為 `false`。為 `true` 時 UE4SS
-     可能讀到已失效物件的指標而當掉。
-  2. `Mods\mods.txt` 裡 UE4SS 內建的範例 MOD（`ConsoleEnablerMod`、`BPModLoaderMod` 等）
-     是否為 `: 0`。翻譯不需要它們，而且它們會改寫引擎內部，容易成為當機來源。
+  1. `Win64\ue4ss\UE4SS-settings.ini` 的 `bUseUObjectArrayCache` 是否為 `false`。為 `true` 時
+     UE4SS 可能讀到已失效物件的指標而當掉。
+  2. `Win64\ue4ss\Mods\mods.txt` 裡 UE4SS 內建的範例 MOD（`ConsoleEnablerMod`、`BPModLoaderMod`
+     等）是否為 `: 0`。翻譯不需要它們，而且它們會改寫引擎內部，容易成為當機來源。
 
   這兩點從 v0.2.1 起會在第一次啟動時自動處理。如果是用舊版本裝的，刪除 `settings.ini` 後啟動
   `DRGTranslate.exe`，重新回答一次和第一次相同的問題即可解決。
   如果還是當掉，把 `mods.txt` 裡的 `DRGTranslate : 1` 改成 `: 0` 後啟動，看看是不是 MOD
   本身的問題。
+  如果是 UE4SS 更新之後才開始當掉的，請確認其他 MOD 是否支援 v4.0.0
+  （參見[更新到新版本時](#更新到新版本時)）。
 
   另外，v0.2.2 有啟動後立刻當掉的問題，已在 v0.2.3 修正。
 
 **MOD 沒有被載入**
-: 請確認 `FSD\Binaries\Win64` 中有 `dwmapi.dll` 和 `UE4SS.dll`。
-  `Mods\mods.txt` 中需要有 `DRGTranslate : 1` 這一行。
-  載入狀況會寫在同一資料夾的 `UE4SS.log`（每次啟動都會重寫）。
+: 請確認 `FSD\Binaries\Win64` 中有 `dwmapi.dll`，`FSD\Binaries\Win64\ue4ss` 中有 `UE4SS.dll`。
+  `Win64\ue4ss\Mods\mods.txt` 中需要有 `DRGTranslate : 1` 這一行。
+  載入狀況會寫在 `Win64\ue4ss\UE4SS.log`（每次啟動都會重寫）。
   UE4SS 的獨立主控台視窗為了穩定性預設是關閉的。想看的話，把
-  `UE4SS-settings.ini` 的 `GuiConsoleEnabled` 設為 `1`。
+  `Win64\ue4ss\UE4SS-settings.ini` 的 `GuiConsoleEnabled` 設為 `1`。
+
+**顯示 `Failed to load UE4SS.dll`，遊戲無法啟動**
+: 如果 `UE4SS.dll` 還在，表示電腦上的 Visual C++ 執行階段程式庫太舊，無法載入它（見下一項）。
+
+  如果 `UE4SS.dll` 不見了，可能是被防毒軟體隔離了。如果被隔離了，請還原它並加入排除項目。
+  否則刪除 `settings.ini` 後啟動 `DRGTranslate.exe`，重新回答一次和第一次相同的問題，就會重新安裝。
+
+  如果想先只玩遊戲，請把 `FSD\Binaries\Win64\dwmapi.dll` 改名為 `dwmapi.dll.off`。
+
+**顯示「Visual C++ 執行階段程式庫太舊，無法載入 UE4SS v4.0.0」**
+: 請安裝 Microsoft 的[最新 Visual C++ 執行階段程式庫（x64）](https://aka.ms/vc14/vc_redist.x64.exe)，然後重新啟動
+  `DRGTranslate.exe`。UE4SS v4.0.0 需要 14.29 或更新的版本，而 Steam 隨遊戲安裝的是 14.28。
 
 **UE4SS 記錄檔中出現 `Lost the bridge`**
 : `DRGTranslate.exe` 沒有在執行。請比遊戲先啟動它。
 
 **譯文沒有顯示**
-: 請確認 `FSD\Binaries\Win64\UE4SS.log` 中有三行 `hook registered: ...`。
+: 請確認 `FSD\Binaries\Win64\ue4ss\UE4SS.log` 中有三行 `hook registered: ...`。
   如果沒有，可能是遊戲更新導致函式名稱變了。
   想看得更詳細，把 `config.lua` 的 `debug = true`。
   如果只是顯示不出來，把 `settings.ini` 的 `DRGT_OVERLAY_ENABLED=true`，就可以顯示在小
@@ -546,7 +588,7 @@ DRGT_OPENAI_MODEL=qwen2.5:7b
 
 | | 授權 | 處理方式 |
 |---|---|---|
-| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未內建。** 第一次啟動時從官方發布頁取得 |
+| [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) | MIT | **未內建。** 未安裝或版本過舊時，從官方發布頁取得 |
 | [DRG-Modding/FSD-Template](https://github.com/DRG-Modding/FSD-Template)<br>[DRG-Modding/Header-Dumps](https://github.com/DRG-Modding/Header-Dumps) | 未設定 | 沒有引入其程式碼。見下文 |
 | DeepL / Anthropic / OpenAI | 各公司的使用條款 | API 金鑰由使用者自行準備。遵守各公司條款是使用者的責任 |
 

@@ -15,6 +15,7 @@ M.displayed = {}
 M.displayed_widget_attempts = 0
 M.log = {}
 M.echo_queue = {}
+M.tick_queue = {}
 
 local function FString(v)
     return setmetatable({ __v = v }, {
@@ -84,17 +85,28 @@ function M.make_world(opts)
     return { pc = pc, gs = gs, hud = hud }
 end
 
-function M.install()
+--- version は真似る UE4SS の世代（"v3" か "v4"）
+function M.install(version)
     _G.RegisterHook = function(path, pre, post)
         M.hooks[path] = { pre = pre, post = post }
         return 1, 2
     end
 
+    -- v4 でも非推奨のまま残っている
     _G.LoopAsync = function(interval, fn)
-        M.loops[#M.loops + 1] = { interval = interval, fn = fn }
+        M.loops[#M.loops + 1] = { api = "LoopAsync", interval = interval, fn = fn }
     end
 
-    _G.ExecuteInGameThread = function(fn) fn() end
+    if version == "v4" then
+        _G.LoopInGameThreadWithDelay = function(interval, fn)
+            M.loops[#M.loops + 1] = { api = "LoopInGameThreadWithDelay", interval = interval, fn = fn }
+            return #M.loops
+        end
+        -- v4 では、次のエンジンの tick まで実行されない
+        _G.ExecuteInGameThread = function(fn) M.tick_queue[#M.tick_queue + 1] = fn end
+    else
+        _G.ExecuteInGameThread = function(fn) fn() end
+    end
 
     _G.FindFirstOf = function(name)
         if name == "FSDGameState" then return M.gs end
@@ -117,6 +129,9 @@ function M.tick()
     local echoes = M.echo_queue
     M.echo_queue = {}
     for _, e in ipairs(echoes) do M.receive(e.sender, e.text, 0) end
+    local due = M.tick_queue
+    M.tick_queue = {}
+    for _, fn in ipairs(due) do fn() end
     for _, l in ipairs(M.loops) do l.fn() end
 end
 
