@@ -110,6 +110,8 @@
     "nemesis": {"ja": "ネメシスだ！"},
     "korlok": {"ja": "コーロックだ！"},
     "stingtail": {"ja": "スティングテイルだ！"},
+    "kadoc inker": {"ja": "カドックインカーだ！"},
+    "inker": {"ja": "カドックインカーだ！"},
 
     "resupply": {"ja": "補給を！"},
     "need resupply": {"ja": "補給が欲しい"},
@@ -134,6 +136,9 @@
     "red sugar": {"ja": "レッドシュガー"},
     "error cube": {"ja": "エラーキューブ"},
     "bittergem": {"ja": "ビタージェム"},
+    "memory core": {"ja": "メモリーコア"},
+    "mainframe module": {"ja": "メインフレームモジュール"},
+    "mainframe": {"ja": "メインフレームモジュール"},
     "egg": {"ja": "卵"},
     "eggs": {"ja": "卵"},
     "molly": {"ja": "モリー（運搬ロボ）"},

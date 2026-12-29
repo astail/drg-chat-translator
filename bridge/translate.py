@@ -401,17 +401,23 @@ Enemies: grunt=グラント, guard=ガード, slasher=スラッシャー,
   mactera=マクテラ, grabber=グラバー, goo bomber=グーボンバー,
   tri-jaw=トライジョー, brundle=ブランドル, breeder=ブリーダー,
   patrol bot=パトロールボット, nemesis=ネメシス, korlok=コーロック,
-  leech / cave leech=リーチ, stingtail=スティングテイル
+  leech / cave leech=リーチ, stingtail=スティングテイル,
+  kadoc inker / inker=カドックインカー
 Classes: driller=ドリラー, gunner=ガンナー, scout=スカウト, engineer=エンジニア
 Gear: zipline=ジップライン, platform=プラットフォーム, flare=フレア,
   resupply=補給, drop pod=ドロップポッド, molly / mule=モリー,
-  doretta / dotty / drilldozer=ドレッタ, bosco=ボスコ, BET-C=BET-C
+  doretta / dotty / drilldozer=ドレッタ, bosco=ボスコ, BET-C=BET-C,
+  power boots=パワーブーツ
 Missions: mining expedition=採掘遠征, egg hunt=卵狩り, elimination=殲滅,
   point extraction=地点採掘, salvage=回収作戦, on-site refining=現地精錬,
   escort=護衛任務, industrial sabotage=妨害工作, deep dive=ディープダイブ
 Other: haz / hazard=ハザード, overclock=オーバークロック, perk=パーク,
   promotion=昇進, swarm=スウォーム, machine event=マシンイベント,
   Hoxxes=ホクシス, Karl=カール, mod / mods=MOD
+Season 07: contingency protocol=緊急時対応手順, memory core=メモリーコア,
+  mainframe module=メインフレームモジュール, high gravity=高重力,
+  unidentified warning=正体不明の警告, gravity recovery=グラビティリカバリー,
+  nitra debt=ナイトラのツケ
 
 When translating into Chinese, write Simplified Chinese as used in mainland China —
 never Traditional characters — unless the target language explicitly says Traditional.
@@ -442,6 +448,19 @@ Rules:
 - Do not include internal or system XML tags in your response.\
 """
 
+# Season 07（2026-12）で増えた用語の、ゲーム内での名前。日本語は上の GAME_CONTEXT にある。
+# どの発言でも料金がかかるので、ミッション中に出る語のうち、英語をそのまま訳すと公式名から
+# ずれるものだけを入れ、その言語に訳すときだけプロンプトに足す。韓国語は、音を写すか
+# そのまま訳せば公式名になるので要らない（카독 잉커、메모리 코어、고중력 など）。
+# Kadoc Inker は簡体字版に訳が無く、ゲームでも英語のまま出る（2026-12-18 のビルドで確認）。
+SEASON_TERMS = {
+    "zh": "kadoc inker / inker=Kadoc Inker, memory core=存储核心, mainframe module=主机模块, "
+          "power boots=弹跳助力靴, high gravity=高倍重力",
+    "zh-tw": "kadoc inker / inker=吐墨蛸形蛛, mainframe module=主機組件, power boots=重力靴, "
+             "high gravity=超重力",
+    "ru": "kadoc inker / inker=кадок-чернильник",
+}
+
 
 def _missing_sdk_message(package: str) -> str:
     """SDK 未導入の案内。"""
@@ -469,8 +488,8 @@ class LLMProvider(Provider):
         return f"{self.name}:{self.model}:{self.prompt_fingerprint()}"
 
     def prompt_fingerprint(self) -> str:
-        """プロンプトの指紋。GAME_CONTEXT も指示の文面も、変われば値が変わる。"""
-        sample = (self.system_prompt("src", ["dst1", "dst2"], True)
+        """プロンプトの指紋。用語の表も指示の文面も、変われば値が変わる。"""
+        sample = (self.system_prompt("src", ["dst1", *SEASON_TERMS], True)
                   + self.system_prompt("src", ["dst1"], False))
         return hashlib.sha256(sample.encode("utf-8")).hexdigest()[:8]
 
@@ -505,6 +524,8 @@ class LLMProvider(Provider):
 
         src = source_lang_name(source) if source else "whatever language it is written in"
         parts = [GAME_CONTEXT, ""]
+        parts += [f"Season 07 terms in {lang_name(code)}, as the game has them: {SEASON_TERMS[code]}"
+                  for code in targets if code in SEASON_TERMS]
         if as_json:
             fields = ", ".join(f'"{t}" = {lang_name(t)}' for t in targets)
             parts.append(
@@ -707,8 +728,8 @@ class ClaudeProvider(LLMProvider):
         params: dict = {
             "model": self.model,
             "max_tokens": self.max_tokens,
-            # システムプロンプト（約1,300トークン）は発言が変わっても同じなので、キャッシュの印を
-            # 付ける。最小の長さに届くモデル（Sonnet 5 / Opus 5 など）では、5分以内に続く翻訳の
+            # システムプロンプトは発言が変わっても同じなので、キャッシュの印を付ける。
+            # 最小の長さに届くモデル（Sonnet 5 / Opus 5 など）では、5分以内に続く翻訳の
             # この部分が1割の料金になる。届かないモデル（Haiku 4.5 は 4,096）では何も起きない
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             # 訳す対象だと分かるように囲む。そのまま渡すと、発言に返事をしてしまうことがある
