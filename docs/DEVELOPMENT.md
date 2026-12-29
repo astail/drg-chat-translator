@@ -335,8 +335,8 @@ lua5.4 tools/util_test.lua                 # UE4SS の版ごとのループの�
     公式名からずれるものだけを入れます。その言語に訳すときだけ送ります。
   - `bridge/glossary.json` … その語だけの発言（敵の名前など）の訳。API を呼びません。
 
-  名前はゲーム本体の各言語のテキスト（pak の `FSD/Content/Localization/Game/<言語>/Game.locres`）に
-  合わせています。
+  日本語の名前は DRG 日本語 Wiki に合わせています。まだ Wiki に無い新しい語と、ほかの言語の名前は、
+  ゲーム本体のテキスト（pak の `FSD/Content/Localization/Game/<言語>/Game.locres`）で確かめました。
 
 ---
 
