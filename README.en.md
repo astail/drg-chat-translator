@@ -160,9 +160,7 @@ install a newer one (the old UE4SS keeps working until then).
 
 If one of your other mods does not support v4.0.0, though, the game may crash or that mod may
 stop working (mods written in C++ have to be rebuilt for each UE4SS version). Install a newer
-version of that mod. If you really need v3.0.1 back, close the game, delete `UE4SS.dll` and
-rename `UE4SS.dll.bak` to `UE4SS.dll`. Use DRGTranslate v0.8.4 as well (newer versions update
-UE4SS every time they start).
+version of that mod.
 
 > **About antivirus warnings**
 >
