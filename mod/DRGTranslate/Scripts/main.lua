@@ -457,6 +457,12 @@ local function single_sender(candidates)
     return only
 end
 
+local function learn_name(name)
+    State.player_name = name
+    IPC.send("NAME", name)
+    U.dbg("your name: %s", name)
+end
+
 --- 名前が分からないときに集めた発言から、自分を決めて振り分ける。ゲームスレッドから呼ぶ。
 --- 送信者が1人だけならそれが自分。複数いたら（自分の戻りより先に他の隊員の発言が
 --- 届いた）どれが自分か分からないので、名前は覚えず、すべて他の隊員の発言として扱う。
@@ -470,9 +476,7 @@ local function decide_name(candidates)
             for _, c in ipairs(candidates) do request_incoming(c.sender, c.text) end
             return
         end
-        State.player_name = only
-        IPC.send("NAME", only)
-        U.dbg("your name: %s", only)
+        learn_name(only)
     end
     -- 候補を集め始めたときに合図を1つ使っているので、自分の最初の発言にはそれを当てる
     local me, used = get_player_name(), false
@@ -522,8 +526,8 @@ local function on_incoming(Context, MsgParam)
             return
         end
 
-        -- 名前がまだ分からない。自分が打った直後（合図が残っている）なら、この発言は
-        -- 自分の発言の戻りかもしれないが、戻りより先に他の隊員の発言が届くこともある。
+        -- 名前がまだ分からない（on_chat_box_send で読めなかった）。自分が打った直後（合図が残っている）
+        -- なら、この発言は自分の発言の戻りかもしれないが、戻りより先に他の隊員の発言が届くこともある。
         -- すぐには決めず、しばらく集めてから decide_name で決める
         if State.name_candidates ~= nil then
             State.name_candidates[#State.name_candidates + 1] = { sender = sender, text = text }
@@ -542,9 +546,25 @@ end
 
 --- チャット欄が、送信する直前に自分の PC で呼ぶ関数（Enter を押し、空でないときだけ）。
 --- クライアントのとき Server_NewMessage はホストの PC でしか実行されず、on_outgoing が
---- 発火しないので、こちらを「自分が今送った」合図にする
-local function on_chat_box_send()
+--- 発火しないので、こちらを「自分が今送った」合図にする。
+---
+--- ゲームは、名札（宇宙リグの隊員の表示・Tab の一覧）を作るときにも、そこに出す隊員それぞれの
+--- PlayerState に対してこれを呼ぶ。区別しないと、そのあとに話した隊員を自分と取り違えるので、
+--- 他の隊員の分は無視する。自分の名前もここで読む。PlayerState は今まさに関数を呼ばれているので、
+--- 辿って探したものと違って、消えている心配が無い。
+--- ⚠ 名前は GetPlayerName() では読まない。UE4SS v3.0.1 では、関数が返した文字列を読むと落ちる
+local function on_chat_box_send(Context)
     if not State.enabled then return end
+    local ok, name = pcall(function()
+        local state = Context:get()
+        -- 持ち主は、他の隊員の分だと、クライアントでは無く、ホストでは自分の PC で操作していない
+        if not is_local_controller(state.Owner) then return "" end
+        return state.PlayerNamePrivate:ToString()
+    end)
+    if ok then
+        if name == "" then return end
+        if name ~= get_player_name() then learn_name(name) end
+    end
     State.local_sends[#State.local_sends + 1] = State.now
     State.chat_box_cue = true
 end

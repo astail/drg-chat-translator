@@ -529,8 +529,9 @@ Deleting `settings.ini` and starting `DRGTranslate.exe` again, or
 - The game does list Traditional Chinese and Russian among its languages (confirmed from
   the game's own data). **Whether translations actually render in those two has not been
   checked** (Japanese, Korean and simplified Chinese have been).
-- **Relaying to fellow dwarves in a lobby with several people has not been confirmed
-  yet.**
+- Playing with others has been checked by running two copies of the game on one PC and connecting them
+  directly: sending and incoming translation work both as host and as client, and relayed lines reach
+  the other player. **An ordinary lobby through Steam has not been checked yet.**
 - The small window (`DRGT_OVERLAY_ENABLED=true`) has been checked in the real game: it shows over the
   game, and its input box sends chat.
 

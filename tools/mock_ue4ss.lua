@@ -42,13 +42,23 @@ local function make_obj(fields)
     return o
 end
 
+--- owner は、持ち主の PlayerController。name が nil なら、名前を読めないゲームを模す
+function M.make_player_state(owner, name)
+    local state = make_obj({ __name = "FSDPlayerState_0", Owner = owner,
+                             PlayerNamePrivate = name and FString(name) or nil })
+    -- UE4SS v3.0.1 では、関数が返した文字列を読むとゲームごと落ちる（pcall では止まらない）
+    function state:GetPlayerName()
+        print("  FAIL 実機なら落ちる: GetPlayerName() を呼んだ")
+        os.exit(1)
+    end
+    return state
+end
+
 function M.make_world(opts)
     opts = opts or {}
 
-    local player_state = make_obj({ __name = "FSDPlayerState_0" })
-    function player_state:GetPlayerName() return FString(opts.player_name or "Kiyo") end
-
-    local pc = make_obj({ __name = "FSDPlayerController_0", PlayerState = player_state })
+    local pc = make_obj({ __name = "FSDPlayerController_0" })
+    pc.PlayerState = M.make_player_state(pc, opts.player_name or "Kiyo")
     function pc:IsLocalController() return true end
     -- 実機と同じく、Lua から呼んでも Server_NewMessage のフックは発火し、
     -- 送った発言はサーバを経由して自分にも ClientNewMessage で戻ってくる。
