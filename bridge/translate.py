@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 
 from i18n import t
 
@@ -912,6 +913,15 @@ def build_provider(name: str, opts: dict, timeout: float) -> Provider:
     return cls(opts, timeout)
 
 
+class _Flight:
+    """いま翻訳 API に頼んでいる文。続けて届いた同じ文は、これが終わるのを待って結果を使う。"""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.result = None
+        self.error: Exception | None = None
+
+
 class Translator:
     def __init__(self, provider: Provider, cache: Cache, glossary: Glossary,
                  min_interval: float = 0.0):
@@ -926,6 +936,36 @@ class Translator:
         self._last_call = 0.0
         self._fail_streak = 0
         self._cooldown_until = 0.0
+        self._flights: dict[tuple, _Flight] = {}
+        self._flights_lock = threading.Lock()
+
+    def _share(self, key: tuple, work: Callable):
+        """同じ頼みごと（key）が進んでいれば、終わるのを待ってその結果を使う。無ければ work を行う。
+
+        訳がキャッシュに載るのは返事が来たあとなので、続けて届いた同じ文をそのまま処理すると、
+        どれもキャッシュに当たらず API を重ねて呼ぶ。失敗や、一部の言語が欠けた訳もそのまま使う
+        （1件ずつ頼み直すと、連投の数だけ待つことになる）。
+        """
+        with self._flights_lock:
+            flight = self._flights.get(key)
+            leading = flight is None
+            if leading:
+                flight = self._flights[key] = _Flight()
+        if not leading:
+            flight.done.wait()
+            if flight.error is not None:
+                raise TranslationError(str(flight.error)) from flight.error
+            return flight.result
+        try:
+            flight.result = work()
+            return flight.result
+        except Exception as exc:
+            flight.error = exc
+            raise
+        finally:
+            with self._flights_lock:
+                del self._flights[key]
+            flight.done.set()
 
     def _throttle(self) -> None:
         if self.min_interval <= 0:
@@ -954,6 +994,10 @@ class Translator:
             self._fail_streak = 0
 
     def translate(self, text: str, source: str | None, target: str) -> tuple[str, str]:
+        return self._share(("one", text, source, target),
+                           lambda: self._translate(text, source, target))
+
+    def _translate(self, text: str, source: str | None, target: str) -> tuple[str, str]:
         src_key = source or "auto"
         cached = self.cache.get(self.scope, text, src_key, target)
         if cached is not None:
@@ -974,6 +1018,11 @@ class Translator:
     def translate_multi(self, text: str, source: str | None,
                         targets: list[str]) -> dict[str, str]:
         """複数言語へまとめて翻訳する。キャッシュ済みの言語は問い合わせない。"""
+        return self._share(("multi", text, source, *targets),
+                           lambda: self._translate_multi(text, source, targets))
+
+    def _translate_multi(self, text: str, source: str | None,
+                         targets: list[str]) -> dict[str, str]:
         src_key = source or "auto"
         out: dict[str, str] = {}
         pending: list[str] = []
