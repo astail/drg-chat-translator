@@ -16,7 +16,7 @@ local Cfg = require("config")
 local U   = require("util")
 local IPC = require("ipc")
 
-local MOD_VERSION = "0.8.6"
+local MOD_VERSION = "0.8.7"
 local LOCAL_SEND_WINDOW_MS = 5000
 local OWN_ECHO_TTL_MS = 30000
 -- ホストのとき、チャット欄の合図（GetChatSenderType）から送信（Server_NewMessage）までの間。
