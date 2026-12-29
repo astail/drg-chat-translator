@@ -52,22 +52,23 @@ def test_season_07_callouts_are_in_the_glossary(text, shown) -> None:
 
 
 @pytest.mark.parametrize("provider", [ClaudeProvider, OpenAIProvider])
-@pytest.mark.parametrize("targets", [
-    ["ja"], ["en"], ["ko"], ["zh-tw"], ["ja", "ru"], ["en", "ko", "zh"],
+@pytest.mark.parametrize(("targets", "named"), [
+    (["ja"], []),
+    (["en"], []),
+    (["zh-tw"], ["zh-tw"]),
+    (["ja", "ru"], ["ru"]),
+    (["en", "ko", "zh"], ["zh"]),
 ])
-def test_season_terms_are_sent_only_for_the_languages_asked(provider, targets) -> None:
+def test_season_terms_are_sent_only_for_the_languages_asked(provider, targets, named) -> None:
     """日本語のほかの名前は、その言語に訳すときだけ送ること（使わない分の料金をかけない）。"""
     prompt = provider({}).system_prompt(None, targets, len(targets) > 1)
-    sent = [code for code, terms in translate.SEASON_TERMS.items() if terms in prompt]
-    assert sorted(sent) == sorted(set(targets) - {"ja", "en"})
+    assert [code for code, terms in translate.SEASON_TERMS.items() if terms in prompt] == named
 
 
-def test_season_terms_list_the_same_words_in_every_language() -> None:
-    """どの言語の表にも同じ語があり、日本語の表にもあること（書き漏らしを見つける）。"""
-    words = {code: set(_names(terms)) for code, terms in translate.SEASON_TERMS.items()}
-    assert set(words) == {"ko", "zh", "zh-tw", "ru"}
-    assert all(w == words["ko"] for w in words.values())
-    assert words["ko"] <= set(_japanese_names())
+def test_season_terms_are_also_in_the_japanese_table() -> None:
+    """ほかの言語に書いた語が、日本語の表にも同じつづりであること（書き間違いを見つける）。"""
+    for terms in translate.SEASON_TERMS.values():
+        assert set(_names(terms)) <= set(_japanese_names())
 
 
 @pytest.mark.parametrize("code", list(translate.SEASON_TERMS))

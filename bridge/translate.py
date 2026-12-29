@@ -449,23 +449,16 @@ Rules:
 """
 
 # Season 07（2026-12）で増えた用語の、ゲーム内での名前。日本語は上の GAME_CONTEXT にある。
-# モデルが知らない新しい語なので、ほかの言語の名前も渡す。どの発言でも料金がかかるため、
-# 訳す先の言語のぶんだけをプロンプトに足す。
+# どの発言でも料金がかかるので、ミッション中に出る語のうち、英語をそのまま訳すと公式名から
+# ずれるものだけを入れ、その言語に訳すときだけプロンプトに足す。韓国語は、音を写すか
+# そのまま訳せば公式名になるので要らない（카독 잉커、메모리 코어、고중력 など）。
 # Kadoc Inker は簡体字版に訳が無く、ゲームでも英語のまま出る（2026-12-18 のビルドで確認）。
 SEASON_TERMS = {
-    "ko": "kadoc inker / inker=카독 잉커, power boots=파워부츠, memory core=메모리 코어, "
-          "mainframe module=메인프레임 모듈, high gravity=고중력, "
-          "unidentified warning=미확인 주의보, contingency protocol=비상 대응 프로토콜",
-    "zh": "kadoc inker / inker=Kadoc Inker, power boots=弹跳助力靴, memory core=存储核心, "
-          "mainframe module=主机模块, high gravity=高倍重力, "
-          "unidentified warning=未知警告, contingency protocol=应急预案",
-    "zh-tw": "kadoc inker / inker=吐墨蛸形蛛, power boots=重力靴, memory core=記憶核心, "
-             "mainframe module=主機組件, high gravity=超重力, "
-             "unidentified warning=不明警報, contingency protocol=緊急程序",
-    "ru": "kadoc inker / inker=кадок-чернильник, power boots=силовые ботинки, "
-          "memory core=ядро памяти, mainframe module=модуль мейнфрейма, "
-          "high gravity=высокая гравитация, unidentified warning=неизвестное предупреждение, "
-          "contingency protocol=экстренный протокол",
+    "zh": "kadoc inker / inker=Kadoc Inker, memory core=存储核心, mainframe module=主机模块, "
+          "power boots=弹跳助力靴, high gravity=高倍重力",
+    "zh-tw": "kadoc inker / inker=吐墨蛸形蛛, mainframe module=主機組件, power boots=重力靴, "
+             "high gravity=超重力",
+    "ru": "kadoc inker / inker=кадок-чернильник",
 }
 
 
@@ -735,8 +728,8 @@ class ClaudeProvider(LLMProvider):
         params: dict = {
             "model": self.model,
             "max_tokens": self.max_tokens,
-            # システムプロンプト（約1,300トークン）は発言が変わっても同じなので、キャッシュの印を
-            # 付ける。最小の長さに届くモデル（Sonnet 5 / Opus 5 など）では、5分以内に続く翻訳の
+            # システムプロンプトは発言が変わっても同じなので、キャッシュの印を付ける。
+            # 最小の長さに届くモデル（Sonnet 5 / Opus 5 など）では、5分以内に続く翻訳の
             # この部分が1割の料金になる。届かないモデル（Haiku 4.5 は 4,096）では何も起きない
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             # 訳す対象だと分かるように囲む。そのまま渡すと、発言に返事をしてしまうことがある
