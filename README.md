@@ -310,6 +310,7 @@ OPENAI_API_KEY=sk-...
 | `DRGT_RELAY_MAX_LINE_CHARS` | 中継の1行の上限文字数。既定 `0`（全言語を1行にまとめる） |
 | `DRGT_INCOMING_FORMAT` | 表示形式。`{sender}` `{text}` `{lang}` `{original}` が使えます |
 | `DRGT_INCOMING_SKIP_LANGUAGES` | この言語は自分のチャットに訳を出さない。既定は `DRGT_INCOMING_TARGET` と同じ（ホストの中継はこの設定に関わらず動きます） |
+| `DRGT_INCOMING_REPEAT_WINDOW_SEC` | 同じ発言者が同じ発言をこの秒数以内にまた送ったら、訳も中継もしない（連投する MOD 対策）。既定 `10`、`0` で無効 |
 | `DRGT_CACHE_ENABLED` | 翻訳結果を保存するか |
 | `DRGT_OVERLAY_ENABLED` | ゲーム内表示が使えないときの保険となる小窓 |
 | `DRGT_OVERLAY_HIDE_AFTER` | 小窓を引っ込めるまでの秒数。既定 `12`、`0` で出しっぱなし |

@@ -106,6 +106,7 @@ DEFAULTS: dict = {
         "skip_languages": ["ja"],
         "format": "[訳] {sender}: {text}",
         "max_chars": 400,
+        "repeat_window_sec": 10.0,
     },
     "outgoing": {
         "enabled": True,
@@ -280,6 +281,8 @@ def build_config() -> dict:
             "skip_languages": _list("DRGT_INCOMING_SKIP_LANGUAGES", [incoming_target]),
             "format": _str("DRGT_INCOMING_FORMAT", inc["format"]),
             "max_chars": _int("DRGT_INCOMING_MAX_CHARS", inc["max_chars"]),
+            "repeat_window_sec": _float("DRGT_INCOMING_REPEAT_WINDOW_SEC",
+                                        inc["repeat_window_sec"]),
         },
         "outgoing": {
             "enabled": _bool("DRGT_OUTGOING_ENABLED", out["enabled"]),
@@ -662,6 +665,8 @@ class Bridge:
         self.overlay_attached = False
         self.overlay_queue: queue.Queue[tuple[str, str]] = queue.Queue()
         self.outbound_from_overlay: queue.Queue[str] = queue.Queue()
+        # (発言者, 本文) → 最後に届いた時刻。同じ発言の連投を捨てるのに使う
+        self.recent_incoming: dict[tuple[str, str], float] = {}
 
         log.info(t("b.startup"),
                  provider_name,
@@ -904,6 +909,20 @@ class Bridge:
         except Exception:  # noqa: BLE001
             log.exception(t("b.out.error"))
 
+    def is_repeat(self, sender: str, text: str) -> bool:
+        """同じ発言者の同じ本文が、少し前にも届いていたか。
+
+        1つの発言を何通も続けて送る MOD があり、そのまま訳すと API の呼び出しと
+        中継の行が増える。時間は最後に届いた1通から数えるので、連投が続く間は捨て続ける。
+        """
+        window = self.cfg["incoming"]["repeat_window_sec"]
+        now = time.monotonic()
+        self.recent_incoming = {key: seen for key, seen in self.recent_incoming.items()
+                                if now - seen < window}
+        repeated = (sender, text) in self.recent_incoming
+        self.recent_incoming[(sender, text)] = now
+        return repeated
+
     def handle(self, fields: list[str]) -> None:
         kind = fields[0] if fields else ""
         self.last_game_msg = time.time()
@@ -914,7 +933,10 @@ class Bridge:
         if kind == "REQ" and len(fields) >= 5:
             req_id, req_kind, sender, text = fields[1], fields[2], fields[3], fields[4]
             host = len(fields) > 5 and fields[5] == "1"
-            if req_kind == "in":
+            if req_kind == "in" and self.is_repeat(sender, text):
+                # 空の返事を返す（返さないと MOD 側が返事を待ち続ける）
+                self.ipc.write("RES", req_id, "in", "", "")
+            elif req_kind == "in":
                 self.pool.submit(self._do_incoming, req_id, sender, text, host)
             elif req_kind == "out":
                 self.pool.submit(self._do_outgoing, req_id, text)
