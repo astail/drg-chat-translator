@@ -897,7 +897,7 @@ class Bridge:
                 return
             translated = self.translate_outgoing(text)
             if translated:
-                self.ipc.write("SAY", translated)
+                self.ipc.write("SAY", translated, "1")
                 self.show_on_overlay("out", translated)
             else:
                 self.show_on_overlay("sys", t("o.not_translated"))

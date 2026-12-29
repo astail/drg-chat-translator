@@ -263,6 +263,7 @@ py -3 bridge\drg_bridge.py --selftest --fake
 
 ```bash
 lua5.4 tools/name_test.lua                 # 自分の名前の決め方だけ（bridge 不要）
+lua5.4 tools/duo_test.lua                  # 同じ部屋に使う人が2人いるとき（bridge 不要）
 python3 bridge/drg_bridge.py --fake --defaults --dir /tmp/drgtl &
 lua5.4 tools/mock_test.lua /tmp/drgtl client
 lua5.4 tools/mock_test.lua /tmp/drgtl host

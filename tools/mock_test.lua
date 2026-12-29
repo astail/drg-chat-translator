@@ -45,6 +45,9 @@ local function logged_line(needle)
     return nil
 end
 
+-- MOD が送る訳の行の末尾に付く印（画面には出ない）
+local MARK = "\u{200E}\u{200E}"
+
 local failures = 0
 local function check(cond, label, detail)
     if cond then
@@ -229,6 +232,13 @@ settle()
 check(#mock.displayed == before and #mock.sent == relay_before,
       "中継された行は翻訳も再中継もしない")
 
+-- 形では見分けられない行（訳が1言語だけ・行頭に名前が無い）も、印があれば訳の行だと分かる
+mock.receive("Hosty", "Karl: 気をつけろ" .. MARK)
+mock.receive("Molly", "Found nitra" .. MARK)
+settle()
+check(#mock.displayed == before and #mock.sent == relay_before,
+      "ほかの人の DRGTranslate が送った訳の行は、翻訳も中継もしない", last_display())
+
 relay_before = #mock.sent
 before = #mock.displayed
 mock.receive("Karl", "warning: swarm incoming")
@@ -302,7 +312,7 @@ mock.send("Kiyo", "弾がない")
 wait_until(function() return #mock.sent > sent_before end)
 check(#mock.sent > sent_before, "用語集の定型句も2通目として送られる")
 if #mock.sent > sent_before then
-    check(mock.sent[#mock.sent].text == "I'm out of ammo / 탄약이 없어요 / 我没弹药了",
+    check(mock.sent[#mock.sent].text == "I'm out of ammo / 탄약이 없어요 / 我没弹药了" .. MARK,
           "送信側の用語集がヒットする", mock.sent[#mock.sent].text)
 end
 
@@ -324,7 +334,7 @@ check(#mock.sent == sent_before, "同じ名前の隊員の発言を、自分の�
 sent_before = #mock.sent
 mock.send("Kiyo", "弾がない")
 wait_until(function() return #mock.sent > sent_before end)
-local own_text = mock.sent[#mock.sent].text
+local own_text = mock.sent[#mock.sent].text:sub(1, -1 - #MARK)
 local disp_mid, sent_mid = #mock.displayed, #mock.sent
 mock.receive("Karl", own_text)
 if role == "client" or players == 1 then

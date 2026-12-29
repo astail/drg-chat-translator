@@ -56,10 +56,15 @@ def bridge(make_bridge):
     return b
 
 
+def _say_rows(b: Bridge) -> list[list[str]]:
+    """to_game.txt に書かれた SAY の項目（本文と、訳なら "1"）を順に返す。"""
+    with open(b.ipc.p_out, encoding="utf-8") as f:
+        return [line.rstrip("\n").split("\t")[1:] for line in f if line.startswith("SAY\t")]
+
+
 def _said(b: Bridge) -> list[str]:
     """to_game.txt に書かれた SAY の本文を順に返す。"""
-    with open(b.ipc.p_out, encoding="utf-8") as f:
-        return [line.rstrip("\n").split("\t", 1)[1] for line in f if line.startswith("SAY\t")]
+    return [row[0] for row in _say_rows(b)]
 
 
 def _alive_time(b: Bridge) -> int:
@@ -121,6 +126,16 @@ def test_overlay_sends_original_then_translation(bridge) -> None:
     said = _said(bridge)
     assert said[0] == "回復お願いします"
     assert said[1].startswith("[en] 回復お願いします")
+
+
+def test_only_the_translation_is_flagged(bridge) -> None:
+    """訳のほうにだけ "1" を付けること。
+
+    MOD はこれを見て、訳の行に印を付ける。原文にも付けると、相手の DRGTranslate で訳されなくなり、
+    訳に付けないと、相手の DRGTranslate がもう一度訳す。
+    """
+    bridge._do_overlay_outgoing("回復お願いします")
+    assert [row[1:] for row in _say_rows(bridge)] == [[], ["1"]]
 
 
 @pytest.mark.parametrize("setting, value, text", [

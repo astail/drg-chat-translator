@@ -21,6 +21,10 @@ local LOCAL_SEND_WINDOW_MS = 5000
 local OWN_ECHO_TTL_MS = 30000
 -- 中継行で訳と訳の間に入る区切り。bridge の DRGT_RELAY_SEPARATOR の既定値と同じ
 local RELAY_SEPARATOR = " / "
+-- MOD が送る訳の行（自分の発言の訳と中継行）の末尾に付ける印。画面には出ない文字
+-- （LEFT-TO-RIGHT MARK）を2つ。同じ部屋で DRGTranslate を使うほかの人の MOD は、これで訳の行だと
+-- 分かり、もう一度訳さずに済む。違う版どうしでも見分けるので、変えないこと
+local TRANSLATION_MARK = "\u{200E}\u{200E}"
 local SEEN_SENDER_TTL_MS = 120000
 -- 名前がまだ分からないとき、自分が打った直後に届いた発言を「自分の発言か」決めるまで待つ時間。
 -- 自分の発言の戻りより先に他の隊員の発言が届くことがあるので、この間に届いた発言の
@@ -305,6 +309,17 @@ local function take_local_send()
     return false
 end
 
+--- 訳の行に印を付ける。空なら空のまま返す。
+--- ⚠ 自分や他の隊員が打った原文には付けないこと（付けると、相手の MOD で訳されなくなる）
+local function mark_translation(text)
+    if text == nil or text == "" then return "" end
+    return text .. TRANSLATION_MARK
+end
+
+local function is_marked_translation(text)
+    return text:sub(-#TRANSLATION_MARK) == TRANSLATION_MARK
+end
+
 local function send_chat(sender, text, sender_type)
     if text == nil or text == "" then return false end
     local pc = get_pc()
@@ -350,6 +365,7 @@ local function broadcast_relay(text)
     if text == nil or text == "" then return false end
 
     if Cfg.host_relay.method == "gamemsg" then
+        text = mark_translation(text)
         remember_own(text, "")
         return display_via_gamestate(text)
     end
@@ -360,10 +376,10 @@ local function broadcast_relay(text)
         sender = original
         text = text:gsub("^[^:]+:%s*", "", 1)
     end
-    return send_chat(sender, text, 0)
+    return send_chat(sender, mark_translation(text), 0)
 end
 
---- 他人（別のホスト）が流した中継行か。
+--- 他人（別のホスト）が流した中継行か。v0.8.5 までの版は印を付けずに流すので、形で見分ける。
 --- 中継行は「発言者名: 訳 / 訳 / 訳」の形でホストの名前で届く。行頭の名前が少し前に
 --- 喋った人で、かつ本文が複数の訳を区切りでつないだものだけを中継行とみなす。
 --- 区切りを見ないと「Karl: 了解」のような普通の返事まで捨ててしまう。
@@ -411,7 +427,7 @@ local function request_outgoing(sender, text)
     U.dbg("outgoing detected: %s", text)
     IPC.request("out", sender, text, function(_, outtext)
         if outtext == "" then return end
-        U.in_game_thread(function() send_chat(sender, outtext, 0) end)
+        U.in_game_thread(function() send_chat(sender, mark_translation(outtext), 0) end)
     end)
 end
 
@@ -513,8 +529,8 @@ local function on_incoming(Context, MsgParam)
 
         if take_own_echo(sender, text) then return end
 
-        if is_relay_line(sender, text) then
-            U.dbg("relay line, not translating: %s", text)
+        if is_marked_translation(text) or is_relay_line(sender, text) then
+            U.dbg("already a translation, not translating: %s", text)
             return
         end
         if sender ~= "" then
@@ -606,9 +622,11 @@ local function gc_own_sent()
     end
 end
 
+-- オーバーレイの入力欄から打った文。3番目の項目が "1" なら、その文の訳
 IPC.on("SAY", function(fields)
     local text = fields[2] or ""
     if text == "" then return end
+    if fields[3] == "1" then text = mark_translation(text) end
     U.in_game_thread(function() send_chat(get_player_name(), text, 0) end)
 end)
 
