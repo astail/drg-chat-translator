@@ -102,7 +102,7 @@ hook のほうは「自分が今送った」という合図を取るためだけ
 | 方法 | クライアント | ホスト |
 |---|---|---|
 | `AFSDGameState::PostGameMessage(FString)` | ローカルのみ ✅ | **全員に配信されてしまう** ❌（ソロなら問題ない） |
-| `UHUD_Chat_C::"Add Chat Message"(FFSDChatMessage)` | ローカルのみ（のはず） | ローカルのみ（のはず）。ただし実機では呼び出しが失敗した |
+| `UHUD_Chat_C::"Add Chat Message"(FFSDChatMessage)` | ローカルのみ ✅ | ローカルのみ ✅ |
 
 `PostGameMessage` は内部で `ClientNewMessage`（NetMulticast）を呼んでいると見られます。
 UE では **クライアントから NetMulticast を呼ぶとローカルでしか実行されない**ため、
@@ -115,9 +115,11 @@ UE では **クライアントから NetMulticast を呼ぶとローカルでし
   全員に流す中継行で読む（中継を切っているならオーバーレイで）
 
 と切り替えています。判定できなかった場合はホスト扱い（＝安全側）にしています。
-チャットウィジェットを直接呼ぶ方法は、実機で `Add Chat Message` / `NewMesssage` /
-`NewMessage` の3つとも失敗した（`pcall` で捕まりゲームは落ちなかった）ので、
-`auto` では使っていません。`display.strategy = "widget"` のときだけ試します。
+F9 の切り替えのお知らせだけは、同僚がいるホストでもチャットウィジェットに直接書きます（自分にだけ見える）。
+`HUD_Chat_C` は設計図のぶんも見つかり、そちらを呼んでも何も出ないので、画面に出ているもの
+（`/Engine/Transient` の下）にだけ書きます。時刻の無い行はすぐ消されるため、足す間だけ `FadeTime` を
+負にします。翻訳文は中継行と二重になるので、`auto` ではこの方法で出しません。
+`display.strategy = "widget"` では翻訳文もこの方法で出します。
 
 ### 中継（ホストのときだけ全員に配る）
 

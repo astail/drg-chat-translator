@@ -29,6 +29,8 @@ local RELAY_SEPARATOR = " / "
 -- 分かり、もう一度訳さずに済む。違う版どうしでも見分けるので、変えないこと
 local TRANSLATION_MARK = "\u{200E}\u{200E}"
 local SEEN_SENDER_TTL_MS = 120000
+-- チャット欄に直接足した行を出しておく時間
+local LOCAL_LINE_MS = 8000
 -- 名前がまだ分からないとき、自分が打った直後に届いた発言を「自分の発言か」決めるまで待つ時間。
 -- 自分の発言の戻りより先に他の隊員の発言が届くことがあるので、この間に届いた発言の
 -- 送信者が1人だけのときに限って、その人を自分とみなす
@@ -42,7 +44,6 @@ local State = {
     now            = 0,
     pc             = nil,
     gs             = nil,
-    hud            = nil,
     player_name    = nil,
     sending        = false,
     own_sent       = {},
@@ -123,17 +124,6 @@ local function get_gamestate()
     local ok, found = pcall(FindFirstOf, "FSDGameState")
     if ok and is_valid(found) then
         State.gs = found
-        return found
-    end
-    return nil
-end
-
-local function get_hud_chat()
-    if is_valid(State.hud) then return State.hud end
-    State.hud = nil
-    local ok, found = pcall(FindFirstOf, "HUD_Chat_C")
-    if ok and is_valid(found) then
-        State.hud = found
         return found
     end
     return nil
@@ -222,25 +212,36 @@ local function display_via_gamestate(text)
     return ok
 end
 
---- チャットウィジェットを直接叩く（表示はローカル限定になる）
+--- チャットウィジェットに直接1行足す（表示はこの PC だけ）。
+--- HUD_Chat_C は設計図のぶんも見つかるので、画面に出ているもの（/Engine/Transient の下）にだけ書く。
+--- ゲームは時刻の無い行を古い発言とみなしてすぐ消すので、足す間だけ FadeTime を負にして、
+--- 少し置いてから FadeOut を戻して消えるようにする
 local function display_via_widget(text)
-    local hud = get_hud_chat()
-    if not hud then return false end
-    U.dbg("trying the widget path (risky: it passes a struct argument)")
-    local payload = { MsgType = 1, Sender = "", SenderType = 0, Msg = text }
-    for _, fname in ipairs({ "Add Chat Message", "NewMesssage", "NewMessage" }) do
-        local ok = pcall(function()
-            local fn = hud[fname]
-            if fn == nil then error("no such UFunction") end
-            fn(hud, payload)
+    local found, huds = pcall(FindAllOf, "HUD_Chat_C")
+    if not found or not huds then return false end
+    local shown = false
+    for _, hud in ipairs(huds) do
+        local ok, err = pcall(function()
+            if not hud:IsValid() or not hud:GetFullName():find("/Engine/Transient", 1, true) then return end
+            local fade = hud.FadeTime
+            hud.FadeTime = -1.0
+            local added, why = pcall(function()
+                hud["Add Chat Message"](hud, { MsgType = 1, Sender = "", SenderType = 0, Msg = text })
+            end)
+            hud.FadeTime = fade
+            if not added then error(why) end
+            shown = true
+            local list = hud.ChatMessages
+            local line = list:GetChildAt(list:GetChildrenCount() - 1)
+            ExecuteWithDelay(LOCAL_LINE_MS, function()
+                U.in_game_thread(function()
+                    if line:IsValid() then line.FadeOut = 0.5 end
+                end)
+            end)
         end)
-        if ok then
-            U.dbg("widget display worked: %s", fname)
-            return true
-        end
+        if not ok then U.dbg("chat widget failed: %s", tostring(err)) end
     end
-    U.dbg("could not drive HUD_Chat directly")
-    return false
+    return shown
 end
 
 --- ゲーム内に表示できたかを bridge に知らせる（変わったときだけ）。
@@ -772,6 +773,16 @@ local function safe_hook(path, pre_cb, post_cb)
     return false
 end
 
+--- 自分だけに知らせる。同僚がいるホストは PostGameMessage を使えない（全員に届く）ので、
+--- チャット欄に直接書く
+local function notify_self(text)
+    if Cfg.display.strategy == "auto" and not Cfg.display.host_broadcast_fallback
+            and is_host() and player_count() ~= 1 and display_via_widget(text) then
+        return
+    end
+    display_line(text)
+end
+
 local function init()
     U.log("DRGTranslate v%s started", MOD_VERSION)
 
@@ -797,7 +808,7 @@ local function init()
             U.log("Translation %s", s)
             IPC.send("TOGGLE", s)
             U.in_game_thread(function()
-                display_line("[DRGTranslate] Translation " .. s)
+                notify_self("[DRGTranslate] Translation " .. s)
             end)
         end)
         U.log("Press %s to toggle translation on and off", Cfg.hotkey.toggle)

@@ -48,6 +48,9 @@ jobs:
       - name: 同じ部屋に DRGTranslate を使う人が2人いるとき（bridge 不要）
         run: lua5.4 tools/duo_test.lua
 
+      - name: F9 のお知らせが自分にだけ出ること（bridge 不要）
+        run: lua5.4 tools/notice_test.lua
+
       - name: install.ps1 の構文
         # 実際に動かすのは windows ジョブの test_install_ps1.py（Windows PowerShell 5.1）
         shell: pwsh
