@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     - Deep Rock Galactic のインストール先を自動検出（Steam のライブラリを走査）
-    - UE4SS が無ければ GitHub から取得して展開し、古ければ新しい版に入れ替え（聞かずに行う）
+    - UE4SS が無ければ GitHub から取得して展開し、古ければ新しいバージョンに入れ替え（聞かずに行う）
     - mod フォルダを UE4SS の Mods 配下へコピーし、mods.txt に登録
     - settings.ini を用意し、通信フォルダを作成
 
@@ -303,7 +303,7 @@ if (-not $UE4SSDir -or (Test-Path (Join-Path $Win64 "dwmapi.dll.new"))) {
               (Find-UE4SSItem "Mods") + " へ移し、そこの mods.txt にも書いてください")
     }
 } elseif (Test-UE4SSOutdated) {
-    # UE4SS.dll だけを、置き場所は前のまま入れ替える。MOD は前の版でも動くので、できなければ
+    # UE4SS.dll だけを、置き場所は前のまま入れ替える。MOD は前のバージョンでも動くので、できなければ
     # 今のまま続ける。理由も含めて、ウィザードの replace_ue4ss_dll と同じ
     $dll = Join-Path $UE4SSDir "UE4SS.dll"
     try {
@@ -319,7 +319,7 @@ if (-not $UE4SSDir -or (Test-Path (Join-Path $Win64 "dwmapi.dll.new"))) {
         # .new がウイルス対策ソフトに隔離されて消えていると、Undo-UE4SSUpdate では戻らない
         try { if (-not (Test-Path $dll)) { Move-Item "$dll.bak" $dll } } catch { }
         Undo-UE4SSUpdate
-        Warn "UE4SS を $UE4SSVersion に更新できませんでした: $reason（前の版のまま続けます）"
+        Warn "UE4SS を $UE4SSVersion に更新できませんでした: $reason（前のバージョンのまま続けます）"
     } finally {
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     }
@@ -335,8 +335,8 @@ if (-not $ModsDir) {
 Ok "Mods フォルダ: $ModsDir"
 $others = @(Get-OtherMods $ModsDir)
 if ($updated -and $others.Count -gt 0) {
-    Warn ("ほかの MOD（" + ($others -join ", ") + "）は、UE4SS $UE4SSVersion に対応した版が必要なことが" +
-          "あります。ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しい版を入れてください")
+    Warn ("ほかの MOD（" + ($others -join ", ") + "）は、UE4SS $UE4SSVersion に対応したバージョンが必要なことが" +
+          "あります。ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しいバージョンを入れてください")
 }
 
 $SettingsIni = Find-UE4SSItem "UE4SS-settings.ini"

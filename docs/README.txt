@@ -17,7 +17,7 @@ DRG Chat Translator (DCT) - automatic chat translation for Deep Rock Galactic
   3. 黒い窓を出したまま Deep Rock Galactic を起動する
 
   最初に言語を聞かれます。そのあとの案内は選んだ言語で出ます。
-  新しい版にするときは、前の版のフォルダの settings.ini をこのフォルダにコピーしてから
+  新しいバージョンにするときは、前のバージョンのフォルダの settings.ini をこのフォルダにコピーしてから
   DRGTranslate.exe を起動してください。ゲームフォルダの MOD と UE4SS も自動で新しくなります。
 
   初回の起動で「Windows によって PC が保護されました」と出ることがあります。

@@ -232,7 +232,7 @@ def ue4ss_outdated(game: str) -> bool:
     """入っている UE4SS が UE4SS_VERSION より古いか。入っていない・読めないときは False。
 
     UE4SS.dll に埋め込まれた版で決める。v3.0.1 以前には入っていないので、無ければ古いとみなす。
-    v4.0.0 より後の開発版は 4.0.0 と書かれているので、新しい版を古い版に戻すことはない。
+    v4.0.0 より後の開発版は 4.0.0 と書かれているので、新しいバージョンを古いバージョンに戻すことはない。
     """
     folder = ue4ss_dir(game)
     if folder is None:
@@ -340,7 +340,7 @@ def update_ue4ss(game: str, info, alert) -> None:
     """入っている UE4SS が古ければ、聞かずに UE4SS_VERSION に入れ替える。
 
     セットアップと、ふだんの起動（drg_bridge.update_ue4ss）の両方から呼ぶ。info と alert は
-    文言の出し先。MOD は前の版でも動くので、できなかったときは知らせるだけで、今のまま続ける。
+    文言の出し先。MOD は前のバージョンでも動くので、できなかったときは知らせるだけで、今のまま続ける。
     """
     undo_ue4ss_update(game)
     if ue4ss_dir(game) is None:
@@ -372,7 +372,7 @@ def replace_ue4ss_dll(game: str, data: bytes) -> None:
 
     zip をそのまま展開すると Win64\\ue4ss ができて、そちらの Mods と設定ファイルが使われ、
     Win64\\Mods に入れてある他の MOD が黙って読まれなくなる。dwmapi.dll は UE4SS.dll を読み込む
-    だけなので、前の版のままでよい（この更新のしかたは、公式のリリースノートで認められている）。
+    だけなので、前のバージョンのままでよい（この更新のしかたは、公式のリリースノートで認められている）。
     """
     dll = os.path.join(ue4ss_dir(game), "UE4SS.dll")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -501,7 +501,7 @@ def installed_mod_version(game: str) -> str | None:
     """ゲームフォルダに入っている MOD の版（main.lua の MOD_VERSION）。読めなければ None。
 
     ゲームが読み込んでいる版とは限らない。UE4SS はゲームの起動時にしか Lua を読まないので、
-    ゲームを起動したまま MOD を入れ替えると、ディスク上だけ新しい版になる。
+    ゲームを起動したまま MOD を入れ替えると、ディスク上だけ新しいバージョンになる。
     """
     mods = existing_mods_dir(game)
     if not mods:

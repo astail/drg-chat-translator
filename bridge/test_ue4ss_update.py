@@ -1,7 +1,7 @@
-"""入っている UE4SS が古ければ、聞かずに新しい版へ入れ替えることのテスト。
+"""入っている UE4SS が古ければ、聞かずに新しいバージョンへ入れ替えることのテスト。
 
 v0.8.4 までは v3.0.1 を入れていた。入れ替えるのは UE4SS.dll だけで、置き場所は前のまま。
-利用者のほかの MOD・mods.txt・設定には触らない。できなければ、前の版に戻して続ける。
+利用者のほかの MOD・mods.txt・設定には触らない。できなければ、前のバージョンに戻して続ける。
 
 リポジトリルートから `python3 -m pytest bridge/test_ue4ss_update.py` で実行する。
 """
@@ -114,7 +114,7 @@ def test_replaces_only_the_dll(old, serve_ue4ss, update) -> None:
     pytest.param(fake_dll("new", 5, 0, 0), False, id="v5.0.0"),
 ])
 def test_only_older_versions_are_outdated(empty_game, win64, dll, outdated) -> None:
-    """利用者が自分で新しい版を入れていたら、古い版に戻さないこと。"""
+    """利用者が自分で新しいバージョンを入れていたら、古いバージョンに戻さないこと。"""
     put(win64, {"UE4SS.dll": dll})
     assert ue4ss_outdated(empty_game) is outdated
 
@@ -155,7 +155,7 @@ def test_runtime_that_the_game_uses(tmp_path, system32, monkeypatch, first, seco
 
 
 def test_newer_version_is_left_alone(old, serve_ue4ss, update) -> None:
-    put(old, {"UE4SS.dll": fake_dll("新しい版", 4, 1, 0)})
+    put(old, {"UE4SS.dll": fake_dll("新しいバージョン", 4, 1, 0)})
     before, urls = tree(old), serve_ue4ss()
     update()
     assert tree(old) == before
@@ -182,7 +182,7 @@ def test_ue4ss_that_was_turned_off_stays_off(old, serve_ue4ss, update) -> None:
 
 @pytest.mark.parametrize("other_mod", [False, True])
 def test_names_the_other_mods(old, serve_ue4ss, update, other_mod) -> None:
-    """ほかの MOD は新しい版で動かないことがある。落ちたときに原因が分かるよう、名前を挙げること。"""
+    """ほかの MOD は新しいバージョンで動かないことがある。落ちたときに原因が分かるよう、名前を挙げること。"""
     if other_mod:
         put(old, {"Mods/BetterHud/Scripts/main.lua": b"-- user mod\n"})
     serve_ue4ss()
@@ -216,7 +216,7 @@ def test_no_network_keeps_the_old_version_and_retries_next_time(old, serve_ue4ss
 
 
 def still_works() -> str:
-    """更新できなくても、前の版のままで翻訳は動くと伝える部分。"""
+    """更新できなくても、前のバージョンのままで翻訳は動くと伝える部分。"""
     return i18n.t("w.ue4ss.update_failed", new="", err="|").split("|")[1]
 
 

@@ -49,7 +49,7 @@ jobs:
           fi
           # 旧系列の修正版が後から出たときなどに、下げる Issue を立てない
           if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n1)" = "$current" ]; then
-            echo "::warning::最新の正式版 $latest は、現在の $current より古い版です"
+            echo "::warning::最新の正式版 $latest は、現在の $current より古いバージョンです"
             exit 0
           fi
 
