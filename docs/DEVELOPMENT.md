@@ -385,7 +385,7 @@ UE4SS のバージョンと zip の SHA-256 も同じテストで照合します
 DRGTranslate を起動したときに自動でその版になります。ほかの MOD が動かなくなることもあるので、
 実機で確かめてから出してください。
 
-新しい版は、もっと新しい Visual C++ ランタイムを必要とすることがあります。足りない PC に入れると
+新しいバージョンは、もっと新しい Visual C++ ランタイムを必要とすることがあります。足りない PC に入れると
 ゲームが起動しなくなるので、`test_ue4ss_real_zip.py` がランタイムの関数が足りないと言って落ちたら、
 `setup_wizard.py` の `RUNTIME_VERSION` と `install.ps1` の `$RuntimeVersion` を上げ、テストの
 `RUNTIME_WHEEL` もその版のものに替えてください。

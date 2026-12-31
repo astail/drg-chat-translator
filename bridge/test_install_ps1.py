@@ -147,7 +147,7 @@ def test_same_result_as_the_wizard(tmp_path, empty_game, win64, install, serve_u
 
 
 @pytest.mark.parametrize("before", [
-    pytest.param(OLD, id="may-not-work"),  # 新しい版で動かないことがある
+    pytest.param(OLD, id="may-not-work"),  # 新しいバージョンで動かないことがある
     pytest.param(without(OLD, "UE4SS.dll"), id="not-loaded"),  # 入れ直すと、前の場所のものは読まれない
 ])
 @pytest.mark.parametrize("other_mod", [False, True])
@@ -200,7 +200,7 @@ def test_failed_fresh_install_is_not_taken_as_installed(empty_game, win64, insta
 
 
 def test_failed_update_keeps_the_old_version(win64, install) -> None:
-    """前の UE4SS.dll を .bak にできなければ、前の版のまま続け、途中のファイルを残さないこと。"""
+    """前の UE4SS.dll を .bak にできなければ、前のバージョンのまま続け、途中のファイルを残さないこと。"""
     put(win64, {**OLD, "UE4SS.dll.bak": PYTHON_DLL})
     with loaded(win64 / "UE4SS.dll.bak"):
         code, output = install()

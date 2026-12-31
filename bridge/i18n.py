@@ -373,7 +373,7 @@ _M.update({
               "Если игра запущена, новая версия заработает со следующего запуска",
     },
     "w.ue4ss.update_failed": {
-        "ja": "UE4SS を {new} に更新できませんでした: {err}。前の版のままでも翻訳は動きます"
+        "ja": "UE4SS を {new} に更新できませんでした: {err}。前のバージョンのままでも翻訳は動きます"
               "（次に DRGTranslate を起動したときに、もう一度更新します）",
         "en": "Could not update UE4SS to {new}: {err}. Translation still works with the old version "
               "(the update is tried again the next time DRGTranslate starts)",
@@ -387,8 +387,8 @@ _M.update({
               "(обновление повторится при следующем запуске DRGTranslate)",
     },
     "w.ue4ss.update_others": {
-        "ja": "ほかの MOD（{names}）は、UE4SS {new} に対応した版が必要なことがあります。"
-              "ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しい版を入れてください",
+        "ja": "ほかの MOD（{names}）は、UE4SS {new} に対応したバージョンが必要なことがあります。"
+              "ゲームが落ちたり MOD が動かなくなったりしたら、その MOD の新しいバージョンを入れてください",
         "en": "Your other mods ({names}) may need a version made for UE4SS {new}. "
               "If the game crashes or a mod stops working, install a newer version of that mod",
         "ko": "다른 모드({names})는 UE4SS {new} 에 맞는 버전이 필요할 수 있습니다. "

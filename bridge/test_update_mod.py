@@ -25,7 +25,7 @@ def _main_lua(version: str) -> str:
 
 @pytest.fixture
 def game(tmp_path, monkeypatch):
-    """前の版の MOD が入っているゲームフォルダと、exe に同梱の MOD。"""
+    """前のバージョンの MOD が入っているゲームフォルダと、exe に同梱の MOD。"""
     game_dir = tmp_path / "game"
     mods = game_dir / "FSD" / "Binaries" / "Win64" / "Mods"
     src = tmp_path / "bundle" / "mod" / MOD_NAME

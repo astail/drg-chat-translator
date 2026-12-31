@@ -15,7 +15,7 @@ from setup_wizard import MOD_NAME, install_mod
 
 @pytest.fixture
 def game(tmp_path):
-    """前の版の MOD（利用者が config.lua を編集済み）が入っているゲームフォルダ。"""
+    """前のバージョンの MOD（利用者が config.lua を編集済み）が入っているゲームフォルダ。"""
     mods = tmp_path / "game" / "FSD" / "Binaries" / "Win64" / "Mods"
     old = mods / MOD_NAME
     (old / "Scripts").mkdir(parents=True)
